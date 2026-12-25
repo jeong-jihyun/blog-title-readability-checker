@@ -7,7 +7,7 @@ import { useApp } from './store'
 import { Badge, Head, ShareButton } from './ui'
 
 export function CheckScreen() {
-  const { input, setInput, result: r, left, pro, check, checkUrl, clear } = useApp()
+  const { input, setInput, result: r, check, checkUrl, clear } = useApp()
   const [errors, setErrors] = useState<string[]>([]), [url, setUrl] = useState(''), [busy, setBusy] = useState(false), [urlErrors, setUrlErrors] = useState<string[]>([]), summary = useRef<HTMLDivElement>(null)
   const set = (k: keyof typeof input) => (e: React.ChangeEvent<HTMLInputElement | HTMLTextAreaElement>) => setInput({ ...input, [k]: e.target.value })
   const read = async () => { if (busy) return; setBusy(true); setErrors([]); setUrlErrors([]); const e = await checkUrl(url); setBusy(false); setUrlErrors(e); show(e) }
@@ -25,7 +25,6 @@ export function CheckScreen() {
           <div className="field"><label htmlFor="url">블로그 글 주소</label><input id="url" className="input" type="text" inputMode="url" autoComplete="off" autoCapitalize="none" value={url} onChange={e => setUrl(e.target.value)} placeholder="예: blog.naver.com/아이디/글번호" /><p className="small muted mt">네이버 블로그, 티스토리, 워드프레스의 공개 글을 읽을 수 있어요.</p></div>
           {urlErrors.length > 0 && <div className="error" role="alert">{urlErrors.map(e => <p key={e}>{e}</p>)}</div>}
           <button className="btn" disabled={busy || !url.trim()}>{busy ? '글을 읽고 있어요' : '글 읽어 와서 점검하기'}</button>
-          <p className="small muted">{pro ? '구독 체험 중 · 횟수 제한 없음' : `오늘 남은 무료 점검 ${left}회`}</p>
         </form>
         <form className="card stack" onSubmit={e => { e.preventDefault(); run() }}>
           <div className="row between"><h2 style={{ margin: 0 }}>직접 붙여 넣기</h2>
