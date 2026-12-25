@@ -7,7 +7,9 @@ import { api, useApp, useSummary } from './store'
 export function Head({ title, sub, back }: { title: string; sub: React.ReactNode; back?: [string, string] }) {
   return <div className="head">{back && <Link className="btn sec sm" href={back[0]}>← {back[1]}</Link>}<h1>{title}</h1><p className="muted">{sub}</p></div>
 }
-export const NeedCheck = () => <div className="card stack narrow"><p>아직 점검한 글이 없어요.</p><Link className="btn" href="/">점검하러 가기</Link></div>
+const STEPS = ['점검', '고치기', '확인하고 복사']
+export const Steps = ({ now }: { now: number }) => <ol className="steps">{STEPS.map((s, i) => <li key={s} aria-current={i === now ? 'step' : undefined}><span>{i + 1}</span>{s}</li>)}</ol>
+export const NeedCheck = () => !useApp().ready ? null : <div className="card stack narrow"><p>아직 점검한 글이 없어요.</p><Link className="btn" href="/">점검하러 가기</Link></div>
 export const Badge = ({ kind, n }: { kind: keyof Counts; n: number }) => <span className={`tag ${n ? kind : 'fine'}`}>{n ? `${n}군데` : '없음'}</span>
 
 export function Dialog({ open, onClose, children }: { open: boolean; onClose: () => void; children: React.ReactNode }) {

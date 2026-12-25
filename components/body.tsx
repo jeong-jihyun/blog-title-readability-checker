@@ -1,7 +1,7 @@
 'use client'
 import Link from 'next/link'
 import { useEffect } from 'react'
-import { findHard, head, KIND_LABEL, len, type Kind, type Result } from '@/lib/core'
+import { findHard, head, KIND_LABEL, len, repeatLimit, type Kind, type Result } from '@/lib/core'
 import { useApp } from './store'
 import { Badge, Head, NeedCheck } from './ui'
 
@@ -31,9 +31,9 @@ export function BodyScreen() {
           <div className="card"><dl className="kv"><dt>평균 문장</dt><dd>{r.average}자</dd><dt>가장 긴 문장</dt><dd>{r.longest}자</dd>{r.keywordCount.map(k => <div key={k.word} style={{ display: 'contents' }}><dt>“{k.word}”</dt><dd>{k.count}번</dd></div>)}</dl></div>
           <Box kind="sentence" n={r.longSentences.length} empty={`${rules.sentence}자를 넘는 문장이 없어요.`}>{r.longSentences.map(s => <div className="item" key={s.at}><p className="small"><b>{s.paragraph}문단 · {s.length}자</b></p><div className="quote">{s.cut ? <>{s.text.slice(0, s.cut.at)}<span className="slash"> / </span>{s.text.slice(s.cut.at)}</> : s.text}</div><p className="small muted mt">{s.cut ? '빗금 자리에서 두 문장으로 나누면 읽기 쉬워져요.' : '나눌 자리를 찾지 못했어요. 덜 중요한 말을 빼 보세요.'}</p></div>)}</Box>
           <Box kind="paragraph" n={r.longParagraphs.length} empty={`${rules.paragraph}줄을 넘는 문단이 없어요.`}>{r.longParagraphs.map(p => <div className="item" key={p.no}><b>{p.no}문단 · 약 {p.lines}줄</b><div className="quote">{head(p.text, 40)}…</div><p className="small muted mt">내용이 바뀌는 곳에서 줄을 바꿔 보세요. 기준은 {rules.paragraph}줄이에요.</p></div>)}</Box>
-          <Box kind="repeat" n={r.repeats.length} empty="세 번 넘게 쓴 말이 없어요.">{r.repeats.map(x => <div className="item row between" key={x.word}><div><b>{x.word}</b> <span className="muted">{x.count}번</span><p className="small muted">일부를 빼거나 다른 말로 바꿔 보세요.</p></div><button className="btn sec sm" onClick={() => skip(x.word)}>빼고 보기</button></div>)}</Box>
+          <Box kind="repeat" n={r.repeats.length} empty="글 길이에 비해 많이 쓴 말이 없어요."><p className="small muted">이 글은 같은 말을 {repeatLimit(r.body)}번까지 괜찮다고 봐요. 핵심어와 제목에 있는 말은 빼고 셉니다.</p>{r.repeats.map(x => <div className="item row between" key={x.word}><div><b>{x.word}</b> <span className="muted">{x.count}번</span><p className="small muted">일부를 빼거나 다른 말로 바꿔 보세요.</p></div><button className="btn sec sm" onClick={() => skip(x.word)}>빼고 보기</button></div>)}</Box>
           <Box kind="hard" n={r.hard.length} empty="목록에 있는 어려운 말이 없어요.">{r.hard.map(x => <div className="item row between" key={x.at}><span>{x.word} → <b>{x.easy}</b></span><span className="small muted">{x.paragraph}문단</span></div>)}</Box>
-          {r.fixes.length > 0 && <Link className="btn" href="/fix">고친 예 보기 ({r.fixes.length}개)</Link>}
+          <Link className="btn" href="/fix">이 글 고치기</Link>
         </div>
         <div className="card"><h2>원문에서 보기</h2><p className="small muted" style={{ marginBottom: 12 }}><mark>파란 밑줄</mark>은 긴 문장, <mark className="word">초록 칠</mark>은 어려운 말이에요.</p><Source r={r} /></div>
       </div>

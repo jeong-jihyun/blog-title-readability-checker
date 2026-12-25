@@ -7,10 +7,10 @@ import { Dialog, Head } from './ui'
 
 const NAMES: Record<string, string> = { kakao: '카카오', naver: '네이버', google: '구글' }
 function LoginButtons() {
-  const { me, stash } = useApp()
+  const { me } = useApp()
   if (!me.loaded) return <p className="muted">확인하고 있어요.</p>
   if (!me.providers.length) return <p className="info">로그인과 기록 저장은 준비하고 있어요. 점검은 로그인 없이 모두 쓸 수 있어요.</p>
-  return <div className="stack">{['kakao', 'naver', 'google'].filter(p => me.providers.includes(p)).map(p => <a key={p} className={`btn ${p}`} href={`/api/auth/${p}`} onClick={stash}>{NAMES[p]}로 로그인</a>)}</div>
+  return <div className="stack">{['kakao', 'naver', 'google'].filter(p => me.providers.includes(p)).map(p => <a key={p} className={`btn ${p}`} href={`/api/auth/${p}`}>{NAMES[p]}로 로그인</a>)}</div>
 }
 
 type Row = { id: string; titleHead: string; first: Counts; counts: Counts; at: string }
@@ -73,7 +73,7 @@ export function MyScreen() {
           </div>
         </div>
         <div className="stack">
-          <div className="card"><h2>데이터 안내</h2><p className="item small">붙여 넣은 글은 이 기기 안에서만 점검하고 서버로 보내지 않아요. 주소를 넣으면 서버가 공개된 글을 읽어 전해 주기만 하고 저장하지 않아요. 로그인하러 다녀오는 동안만 이 탭에 잠깐 두었다가 지워요.</p><p className="item small">로그인하면 닉네임, 로그인 식별값, 점검 기준, 제목 앞 15자와 항목별 개수를 저장해요. 기록은 최근 100개까지 남아요.</p><p className="item small">공유 링크에는 항목별 개수만 담기고 30일 뒤 열리지 않아요.</p></div>
+          <div className="card"><h2>데이터 안내</h2><p className="item small">점검은 이 기기 안에서 하고, 붙여 넣은 글을 서버로 보내지 않아요. 주소를 넣으면 서버가 공개된 글을 읽어 전해 주기만 하고 저장하지 않아요.</p><p className="item small">작업 중인 글은 이 기기에만 보관해요. ‘모두 비우기’를 누르거나 로그아웃하면 지워지고, 7일 동안 쓰지 않아도 지워져요.</p><p className="item small">‘AI로 고치기’를 누를 때만 고칠 문장과 제목, 글 앞부분을 구글 Gemini로 보내요. 구글이 서비스 개선에 쓸 수 있고 사람이 볼 수도 있으니 개인정보가 있는 글에는 쓰지 마세요.</p><p className="item small">로그인하면 닉네임, 로그인 식별값, 점검 기준, 제목 앞 15자와 항목별 개수를 저장해요. 기록은 최근 100개까지 남아요.</p><p className="item small">공유 링크에는 항목별 개수만 담기고 30일 뒤 열리지 않아요.</p></div>
         </div>
       </div>
       <Dialog open={ask} onClose={() => setAsk(false)}><h2>기록을 모두 지울까요?</h2><p>지운 기록은 되돌릴 수 없어요.</p><button className="btn" onClick={wipe}>모두 지우기</button><button className="btn sec" onClick={() => setAsk(false)}>취소</button></Dialog>

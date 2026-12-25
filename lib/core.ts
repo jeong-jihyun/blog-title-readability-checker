@@ -110,8 +110,11 @@ export function breakParagraph(text: string, lines: number): string {
 const JOSA = ['에서는', '으로는', '에서', '에게', '까지', '부터', '보다', '처럼', '이나', '으로', '은', '는', '이', '가', '을', '를', '의', '에', '도', '만', '로', '와', '과']
 const STOP = new Set('그리고 하지만 그래서 그런데 그러나 있는 없는 하는 되는 있고 없고 하고 것은 것이 것을 때문에 위해 대한 통해 함께 이번 우리 저는 제가 같은 많은 모든 어떤 이런 그런 경우 정도 다른 다시 바로'.split(' '))
 export type Repeat = { word: string; count: number }
-/** 조사를 떼고 세 번 넘게 나온 말을 찾는다. */
-export function findRepeats(text: string, keywords: string[], skip: string[]): Repeat[] {
+/** 같은 말을 몇 번까지 괜찮다고 볼지. 짧은 글은 세 번, 낱말 150개마다 한 번씩 늘린다. */
+export const repeatLimit = (text: string) => 3 + Math.floor((text.match(/[가-힣]{2,}/g) ?? []).length / 150)
+/** 조사를 떼고 글 길이에 비해 많이 나온 말을 찾는다. 핵심어와 제목에 있는 말은 글의 주제라서 뺀다. */
+export function findRepeats(text: string, keywords: string[], skip: string[], title = ''): Repeat[] {
+  const limit = repeatLimit(text)
   const tokens = (text.match(/[가-힣]{2,}/g) ?? []).filter(w => !STOP.has(w) && !/(니다|어요|아요|해요|세요|네요|예요|에요)$/.test(w))
   const variants = (w: string) => [w, ...JOSA.filter(j => w.endsWith(j) && w.length - j.length >= 2).map(j => w.slice(0, -j.length))]
   const seen = new Map<string, number>(), group = new Map<string, number>()
@@ -120,8 +123,8 @@ export function findRepeats(text: string, keywords: string[], skip: string[]): R
     const base = variants(w).sort((a, b) => seen.get(b)! - seen.get(a)! || b.length - a.length)[0]
     group.set(base, (group.get(base) ?? 0) + 1)
   }
-  const except = new Set([...keywords, ...keywords.flatMap(k => k.split(/\s+/)), ...skip])
-  return [...group].filter(([w, n]) => n > 3 && !except.has(w) && !STOP.has(w)).map(([word, count]) => ({ word, count })).sort((a, b) => b.count - a.count)
+  const except = new Set([...keywords, ...keywords.flatMap(k => k.split(/\s+/)), ...skip, ...(title.match(/[가-힣]{2,}/g) ?? []).flatMap(variants)])
+  return [...group].filter(([w, n]) => n > limit && !except.has(w) && !STOP.has(w)).map(([word, count]) => ({ word, count })).sort((a, b) => b.count - a.count)
 }
 
 const HARD = new Map(HARD_WORDS)
@@ -132,7 +135,7 @@ export const easeHard = (text: string) => text.replace(hardRe(), w => HARD.get(w
 export type LongSentence = Sentence & { length: number; paragraph: number; cut: Cut | null }
 export type LongParagraph = { no: number; text: string; lines: number }
 export type HardWord = { word: string; easy: string; at: number; paragraph: number }
-export type Fix = { at: number; end: number; from: string; to: string; kinds: Kind[]; lines?: number }
+export type Fix = { at: number; end: number; from: string; to: string; kinds: Kind[]; lines?: number; ai?: boolean }
 export type Result = {
   title: TitleResult; body: string; keywords: string[]; sentences: number; paragraphs: number; average: number; longest: number
   keywordCount: { word: string; count: number }[]
@@ -149,7 +152,7 @@ export function analyze(title: string, body: string, keywords: string[], r: Rule
   const all = splitSentences(body).map(s => ({ ...s, length: len(s.text) }))
   const longSentences = all.filter(s => s.length > r.sentence).map(s => ({ ...s, paragraph: paraOf(s.at), cut: findCut(s.text) }))
   const longParagraphs = paras.filter(p => p.lines > r.paragraph).map(({ no, text, lines }) => ({ no, text, lines }))
-  const repeats = findRepeats(body, keywords, r.skip)
+  const repeats = findRepeats(body, keywords, r.skip, title)
   const hard = findHard(body).map(h => ({ ...h, paragraph: paraOf(h.at) }))
   const fixes: Fix[] = []
   for (const s of all) {

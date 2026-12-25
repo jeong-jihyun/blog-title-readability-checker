@@ -13,6 +13,5 @@ export function readCounts(x: unknown): Counts | null {
   for (const k of KINDS) { const n = (x as Record<string, unknown>)[k]; if (!Number.isInteger(n) || (n as number) < 0 || (n as number) > 9999) return null; out[k] = n as number }
   return out
 }
-/** 본문은 받지도 남기지도 않으므로 요청은 늘 작다. */
-export async function readJson(req: Request): Promise<any> { const t = await req.text(); if (t.length > 4000) return null; try { return JSON.parse(t) } catch { return null } }
+export async function readJson(req: Request, max = 4000): Promise<any> { const t = await req.text(); if (t.length > max) return null; try { return JSON.parse(t) } catch { return null } }
 export const isUuid = (s: unknown): s is string => typeof s === 'string' && /^[0-9a-f-]{36}$/.test(s)
