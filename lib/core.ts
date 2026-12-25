@@ -1,0 +1,167 @@
+import { HARD_WORDS } from './hard-words.ts'
+
+/* 점검 규칙. 화면·서버에 기대지 않는 순수 함수만 둔다. */
+
+export type Rules = { min: number; max: number; sentence: number; paragraph: number; skip: string[] }
+export const DEFAULT_RULES: Rules = { min: 20, max: 28, sentence: 60, paragraph: 5, skip: [] }
+
+/** 휴대폰 한 줄을 약 24자로 어림한 값. 실제 줄 수는 기기마다 다르다. */
+export const LINE_CHARS = 24
+/** 모바일 검색 결과에서 제목이 잘릴 수 있는 글자 수(설계서 예상치, 실측 전). */
+export const TITLE_CUT = 26
+
+export const KINDS = ['title', 'sentence', 'paragraph', 'repeat', 'hard'] as const
+export type Kind = (typeof KINDS)[number]
+export type Counts = Record<Kind, number>
+export const KIND_LABEL: Record<Kind, string> = { title: '제목', sentence: '긴 문장', paragraph: '긴 문단', repeat: '반복 표현', hard: '어려운 말' }
+
+const segmenter = new Intl.Segmenter('ko', { granularity: 'grapheme' })
+/** 이모지·결합 문자도 눈에 보이는 대로 한 글자로 센다. */
+export const len = (s: string) => { let n = 0; for (const _ of segmenter.segment(s)) n++; return n }
+export const head = (s: string, n: number) => { let out = '', i = 0; for (const x of segmenter.segment(s)) { if (i++ >= n) break; out += x.segment } return out }
+export const total = (c: Counts) => KINDS.reduce((a, k) => a + c[k], 0)
+
+export type Sentence = { text: string; at: number; end: number }
+export function splitSentences(text: string): Sentence[] {
+  const out: Sentence[] = []
+  let base = 0
+  for (const line of text.split('\n')) {
+    let start = 0
+    const push = (a: number, z: number) => {
+      const raw = line.slice(a, z), t = raw.trim()
+      if (t) { const at = base + a + raw.indexOf(t); out.push({ text: t, at, end: at + t.length }) }
+    }
+    // 뒤에 공백이나 줄 끝이 와야 문장 끝으로 본다(소수점·주소의 점은 넘어감)
+    for (const m of line.matchAll(/[.!?…。]+["'”’)\]]*(?=\s|$)/g)) {
+      if (/^\s*\d+$/.test(line.slice(start, m.index))) continue // '1. ' 번호 매기기
+      const end = m.index + m[0].length
+      push(start, end); start = end
+    }
+    push(start, line.length)
+    base += line.length + 1
+  }
+  return out
+}
+
+export type Position = '앞쪽' | '가운데' | '끝쪽' | '없음'
+export type TitleResult = { text: string; length: number; size: '짧음' | '알맞음' | '긺'; keywords: { word: string; position: Position }[]; hasNumber: boolean; hasBracket: boolean; cut: boolean; issues: number }
+export function checkTitle(title: string, keywords: string[], r: Rules): TitleResult {
+  const length = len(title)
+  const size = length < r.min ? '짧음' : length > r.max ? '긺' : '알맞음'
+  const ks = keywords.map(word => {
+    const i = title.indexOf(word)
+    const position: Position = i < 0 ? '없음' : i < title.length / 3 ? '앞쪽' : i < (title.length * 2) / 3 ? '가운데' : '끝쪽'
+    return { word, position }
+  })
+  return {
+    text: title, length, size, keywords: ks, hasNumber: /\d/.test(title), hasBracket: /[[\](){}<>【】]/.test(title), cut: length > TITLE_CUT,
+    issues: (size === '알맞음' ? 0 : 1) + (ks.some(k => k.position === '끝쪽' || k.position === '없음') ? 1 : 0),
+  }
+}
+
+const jong = (c: string) => { const x = c.charCodeAt(0) - 0xac00; return x < 0 || x > 11171 ? -1 : x % 28 }
+export type Cut = { at: number; edited: string }
+/** 긴 문장을 나눌 자리. 말끝을 틀리지 않게 바꿀 수 있을 때만 고친 예(edited)를 만든다. */
+export function findCut(s: string): Cut | null {
+  const tone = /니다[.!?…"'”’)]*$/.test(s) ? 'n' : /요[.!?…"'”’)]*$/.test(s) ? 'y' : ''
+  const found: (Cut & { d: number })[] = []
+  for (const m of s.matchAll(/(지만|는데|인데|으며|며|면서|고|아서|어서|해서|때문에|므로),? /g)) {
+    const end = m.index + m[0].length, left = s.slice(0, m.index), right = s.slice(end), prev = left.slice(-1), word = m[1]
+    if (len(left) < 14 || len(right) < 14) continue
+    if (word === '고' && /^(있|싶|나|보|계)/.test(right)) continue
+    const link = ({ 지만: '하지만', 는데: '그런데', 인데: '그런데', 으며: '그리고', 고: '그리고' } as Record<string, string>)[word]
+    const be = (c: string) => (tone === 'n' ? '입니다. ' : jong(c) > 0 ? '이에요. ' : '예요. ')
+    let edited = ''
+    if (tone && link && prev) {
+      if (word !== '인데' && jong(prev) === 20) edited = left + (tone === 'n' ? '습니다. ' : '어요. ') + link + ' ' + right
+      else if (word === '지만' && prev === '이' && /[가-힣] ?.이$/.test(left) && !/[보쓰붙높줄놓섞끓먹죽속]이$/.test(left)) edited = left.slice(0, -1) + be(left.slice(-2, -1)) + link + ' ' + right
+      else if (word === '인데') edited = left + be(prev) + link + ' ' + right
+    }
+    found.push({ at: end, edited, d: Math.abs(len(left) - len(right)) - (edited ? 1000 : 0) })
+  }
+  const best = found.sort((a, b) => a.d - b.d)[0]
+  return best ? { at: best.at, edited: best.edited } : null
+}
+
+const JOSA = ['에서는', '으로는', '에서', '에게', '까지', '부터', '보다', '처럼', '이나', '으로', '은', '는', '이', '가', '을', '를', '의', '에', '도', '만', '로', '와', '과']
+const STOP = new Set('그리고 하지만 그래서 그런데 그러나 있는 없는 하는 되는 있고 없고 하고 것은 것이 것을 때문에 위해 대한 통해 함께 이번 우리 저는 제가 같은 많은 모든 어떤 이런 그런 경우 정도 다른 다시 바로'.split(' '))
+export type Repeat = { word: string; count: number }
+/** 조사를 떼고 세 번 넘게 나온 말을 찾는다. */
+export function findRepeats(text: string, keywords: string[], skip: string[]): Repeat[] {
+  const tokens = (text.match(/[가-힣]{2,}/g) ?? []).filter(w => !STOP.has(w) && !/(니다|어요|아요|해요|세요|네요|예요|에요)$/.test(w))
+  const variants = (w: string) => [w, ...JOSA.filter(j => w.endsWith(j) && w.length - j.length >= 2).map(j => w.slice(0, -j.length))]
+  const seen = new Map<string, number>(), group = new Map<string, number>()
+  for (const w of tokens) for (const v of variants(w)) seen.set(v, (seen.get(v) ?? 0) + 1)
+  for (const w of tokens) {
+    const base = variants(w).sort((a, b) => seen.get(b)! - seen.get(a)! || b.length - a.length)[0]
+    group.set(base, (group.get(base) ?? 0) + 1)
+  }
+  const except = new Set([...keywords, ...keywords.flatMap(k => k.split(/\s+/)), ...skip])
+  return [...group].filter(([w, n]) => n > 3 && !except.has(w) && !STOP.has(w)).map(([word, count]) => ({ word, count })).sort((a, b) => b.count - a.count)
+}
+
+const HARD = new Map(HARD_WORDS)
+const hardRe = () => new RegExp('(?<![가-힣])(' + [...HARD.keys()].sort((a, b) => b.length - a.length).join('|') + ')(?![가-힣])', 'g')
+export const findHard = (text: string) => [...text.matchAll(hardRe())].map(m => ({ word: m[1], easy: HARD.get(m[1])!, at: m.index }))
+export const easeHard = (text: string) => text.replace(hardRe(), w => HARD.get(w)!)
+
+export type LongSentence = Sentence & { length: number; paragraph: number; cut: Cut | null }
+export type LongParagraph = { no: number; text: string; lines: number }
+export type HardWord = { word: string; easy: string; at: number; paragraph: number }
+export type Fix = { at: number; end: number; from: string; to: string; kinds: Kind[] }
+export type Result = {
+  title: TitleResult; body: string; keywords: string[]; sentences: number; paragraphs: number; average: number; longest: number
+  keywordCount: { word: string; count: number }[]
+  longSentences: LongSentence[]; longParagraphs: LongParagraph[]; repeats: Repeat[]; hard: HardWord[]; fixes: Fix[]; counts: Counts
+}
+export function analyze(title: string, body: string, keywords: string[], r: Rules): Result {
+  const paras: { text: string; at: number; end: number; no: number; lines: number }[] = []
+  let base = 0
+  for (const line of body.split('\n')) {
+    if (line.trim()) paras.push({ text: line.trim(), at: base, end: base + line.length, no: paras.length + 1, lines: Math.ceil(len(line.trim()) / LINE_CHARS) })
+    base += line.length + 1
+  }
+  const paraOf = (at: number) => paras.find(p => at >= p.at && at <= p.end)?.no ?? 0
+  const all = splitSentences(body).map(s => ({ ...s, length: len(s.text) }))
+  const longSentences = all.filter(s => s.length > r.sentence).map(s => ({ ...s, paragraph: paraOf(s.at), cut: findCut(s.text) }))
+  const longParagraphs = paras.filter(p => p.lines > r.paragraph).map(({ no, text, lines }) => ({ no, text, lines }))
+  const repeats = findRepeats(body, keywords, r.skip)
+  const hard = findHard(body).map(h => ({ ...h, paragraph: paraOf(h.at) }))
+  const fixes: Fix[] = []
+  for (const s of all) {
+    const split = longSentences.find(x => x.at === s.at)?.cut?.edited || ''
+    const to = easeHard(split || s.text)
+    if (to !== s.text) fixes.push({ at: s.at, end: s.end, from: s.text, to, kinds: [...(split ? ['sentence' as const] : []), ...(findHard(s.text).length ? ['hard' as const] : [])] })
+  }
+  const t = checkTitle(title, keywords, r)
+  return {
+    title: t, body, keywords, sentences: all.length, paragraphs: paras.length,
+    average: all.length ? Math.round(all.reduce((a, s) => a + s.length, 0) / all.length) : 0,
+    longest: all.reduce((a, s) => Math.max(a, s.length), 0),
+    keywordCount: keywords.map(word => ({ word, count: body.split(word).length - 1 })),
+    longSentences, longParagraphs, repeats, hard, fixes,
+    counts: { title: t.issues, sentence: longSentences.length, paragraph: longParagraphs.length, repeat: repeats.length, hard: hard.length },
+  }
+}
+
+/** 고른 고친 예만 넣은 새 글. 원래 글은 바꾸지 않는다. */
+export const applyFixes = (body: string, fixes: Fix[]) =>
+  [...fixes].sort((a, b) => b.at - a.at).reduce((t, f) => t.slice(0, f.at) + f.to + t.slice(f.end), body)
+
+export const parseKeywords = (s: string) => [...new Set(s.split(',').map(x => x.trim()).filter(Boolean))]
+export function validateInput(title: string, body: string, keywords: string[]): string[] {
+  const e: string[] = [], n = len(body.trim())
+  if (!title.trim()) e.push('제목을 넣어 주세요')
+  else if (len(title.trim()) > 100) e.push('제목은 100자까지 넣을 수 있어요')
+  if (n < 100 || n > 20000) e.push('본문은 100자에서 2만 자 사이로 넣어 주세요')
+  if (keywords.length > 2) e.push('핵심어는 2개까지 정할 수 있어요')
+  return e
+}
+export function validateRules(r: Rules): string[] {
+  const ok = (n: number, a: number, b: number) => Number.isInteger(n) && n >= a && n <= b, e: string[] = []
+  if (!ok(r.min, 10, 60) || !ok(r.max, 10, 60) || r.min >= r.max) e.push('제목 기준은 10~60자 사이이고, 최소가 최대보다 작아야 해요')
+  if (!ok(r.sentence, 30, 150)) e.push('문장 기준은 30~150자 사이예요')
+  if (!ok(r.paragraph, 2, 15)) e.push('문단 기준은 2~15줄 사이예요')
+  if (!Array.isArray(r.skip) || r.skip.length > 30 || r.skip.some(w => typeof w !== 'string' || w.length > 20)) e.push('뺄 말은 30개까지, 한 개에 20자까지 넣을 수 있어요')
+  return e
+}

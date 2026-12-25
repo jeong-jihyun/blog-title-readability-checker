@@ -1,0 +1,197 @@
+<!DOCTYPE html>
+<html lang="ko"><head><meta charset="utf-8"><title>제목거울 프로토타입</title>
+<meta name="claude:search" content="블로그 글을 올리기 전에 제목과 본문을 점검하는 도구 제목거울의 동작하는 프로토타입. 제목 길이, 핵심어 위치, 긴 문장과 문단, 반복 표현, 어려운 말을 찾고 고친 예와 수정 전후 비교를 보여 준다. 연두색에서 하늘색으로 이어지는 둥근 버튼, 메뉴 5개.">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/pretendard@1.3.9/dist/web/variable/pretendardvariable-dynamic-subset.min.css">
+<style>
+:root{color-scheme:light;--primary:#1D5C8F;--dark:#12344D;--soft:#EAF6FB;--mint:#AEEDB4;--sky:#90CAFF;--grad:linear-gradient(90deg,var(--mint) 6%,var(--sky) 88%);--glow:0 6px 16px rgba(120,205,225,.45);--bg:#F7FCFD;--surface:#fff;--ink:#17303F;--muted:#506874;--line:#D8E8EC;--red:#B23227;--redbg:#FBE4E1;--amb:#935600;--ambbg:#FFF1D6;--blu:#2A64A8;--blubg:#E3EEFA}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 "Pretendard Variable",Pretendard,"Apple SD Gothic Neo","Noto Sans KR","Malgun Gothic",sans-serif;word-break:keep-all;overflow-wrap:anywhere;overflow-x:clip}
+button,input,textarea,select{font:inherit;color:inherit}button{cursor:pointer}
+:focus-visible{outline:2px solid var(--primary);outline-offset:2px}
+h1{font-size:22px;line-height:30px;margin:0}h2{font-size:18px;line-height:26px;margin:0 0 12px}p{margin:0}
+svg{width:22px;height:22px;stroke:currentColor;fill:none;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round;flex:none}
+.muted{color:var(--muted)}.s{font-size:14px;line-height:20px}.n{font-variant-numeric:tabular-nums}
+.card{background:var(--surface);border:1px solid var(--line);border-radius:22px;padding:16px;box-shadow:0 6px 20px rgba(90,170,195,.13)}
+.stack{display:grid;gap:16px;align-content:start}.row{display:flex;align-items:center;gap:8px}.bt{justify-content:space-between}
+.btn{display:inline-flex;align-items:center;justify-content:center;width:100%;min-height:54px;padding:0 16px;border:0;border-radius:999px;background:var(--grad);box-shadow:var(--glow);color:var(--dark);font-weight:800;transition:filter .15s,transform .15s}
+.btn:hover{filter:brightness(1.04)}.btn:active{transform:scale(.98);filter:brightness(.95)}.btn:disabled{background:#E3ECEF;box-shadow:none;color:#5E727C;cursor:default;filter:none;transform:none}.btn.sec{background:#fff;color:var(--dark);border:1.5px solid #BFE0EA;box-shadow:none}.btn.sm{width:auto;flex:none;min-height:44px;font-size:14px;padding:0 16px;white-space:nowrap}
+.tag{display:inline-block;flex:none;border-radius:8px;padding:3px 8px;font-size:13px;line-height:20px;font-weight:700;white-space:nowrap}
+.red{color:var(--red);background:var(--redbg)}.amb{color:var(--amb);background:var(--ambbg)}.blu{color:var(--blu);background:var(--blubg)}.ok{color:var(--dark);background:var(--soft)}
+.info{background:var(--soft);color:var(--dark);border-radius:14px;padding:12px 14px;font-size:14px;line-height:21px}
+.item{padding:14px 0;border-bottom:1px solid var(--line)}.item:first-child{padding-top:0}.item:last-child{border:0;padding-bottom:0}
+label.f{display:block;font-weight:700;font-size:14px;margin-bottom:6px}
+.in{width:100%;min-height:52px;border:1px solid #BFD8DF;border-radius:16px;background:#fff;padding:12px 14px}.in:focus{outline:2px solid var(--primary);outline-offset:-1px}
+textarea.in{min-height:220px;resize:vertical;line-height:1.65;display:block}
+.err{color:var(--red);font-size:14px;margin-top:4px}
+mark{background:none;color:inherit;text-decoration:underline;text-decoration-color:#6DB6F5;text-decoration-thickness:3px;text-underline-offset:4px}mark.done{text-decoration-color:#B9C0BC}mark.w{background:#C4F2C8;text-decoration:none;border-radius:5px}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style></head><body>
+<style>
+.top{position:sticky;top:0;z-index:5;background:var(--bg);border-bottom:1px solid var(--line);height:60px;padding:0 20px;display:flex;align-items:center;justify-content:space-between;gap:12px}
+.logo{display:flex;align-items:center;gap:8px;font-weight:800;font-size:20px;color:var(--dark);white-space:nowrap}
+.logo i{width:28px;height:28px;border-radius:9px;background:var(--grad);display:grid;grid-template-columns:1fr 1fr;gap:2px;padding:5px}.logo b{background:#fff;border-radius:2px}.logo b:last-child{background:var(--dark)}
+nav{position:fixed;z-index:6;inset:auto 0 0;height:calc(72px + env(safe-area-inset-bottom));padding-bottom:env(safe-area-inset-bottom);background:#fff;border-top:1px solid var(--line);display:grid;grid-template-columns:repeat(5,1fr)}
+nav .logo{display:none}
+nav button{border:0;background:none;color:var(--muted);font-size:13px;line-height:18px;font-weight:600;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:3px;white-space:nowrap}
+nav button.on{color:var(--primary);font-weight:800}
+nav .mid span{width:44px;height:44px;margin-top:-22px;border-radius:50%;background:var(--grad);box-shadow:var(--glow);color:var(--dark);display:grid;place-items:center}
+main{padding:20px 20px 104px;max-width:760px;margin:auto}
+.view{display:none}.view.on{display:block}.head{margin-bottom:16px}.head p{margin-top:4px}
+.cols{display:grid;gap:16px;align-items:start}
+@media(min-width:900px){main{max-width:1160px}.cols{grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:24px}textarea.in{min-height:380px}}
+@media(min-width:1100px){body{padding-left:216px}.top{display:none}main{padding:32px 32px 48px}
+nav{inset:0 auto 0 0;width:216px;height:auto;border-top:0;border-right:1px solid var(--line);display:flex;flex-direction:column;padding:24px 12px;gap:4px}nav .logo{display:flex;padding:0 10px 20px}
+nav button{flex-direction:row;justify-content:flex-start;gap:12px;font-size:16px;min-height:48px;padding:0 16px;border-radius:999px}nav button.on{background:var(--grad);color:var(--dark);box-shadow:var(--glow)}nav .mid span{all:unset;display:grid}}
+</style>
+<header class="top"><div class="logo"><i><b></b><b></b><b></b><b></b></i>제목거울</div><button class="btn sec sm acct" data-a="acct">로그인</button></header>
+<nav aria-label="주요 메뉴" id="nav"></nav>
+<main>
+<section class="view on" id="check"><div class="head"><h1>점검</h1><p class="muted">올리기 전에 제목과 문장을 한 번 비춰 보세요.</p></div>
+<div class="cols"><div class="card stack">
+<div class="row bt"><span class="s muted" id="left"></span><button class="btn sec sm" data-a="clear">모두 비우기</button></div>
+<div><label class="f" for="t">제목</label><input class="in" id="t" maxlength="100" placeholder="올릴 제목을 붙여 넣어 주세요"><div class="row bt s muted"><span>공백까지 셉니다</span><span class="n" id="tc"></span></div></div>
+<div><label class="f" for="k">핵심어 (최대 2개, 쉼표로 구분)</label><input class="in" id="k" placeholder="예: 캠핑 의자"></div>
+<div><label class="f" for="b">본문</label><textarea class="in" id="b" placeholder="본문을 줄바꿈까지 그대로 붙여 넣어 주세요"></textarea><div class="row bt s muted"><span id="sample">예시 글이 들어 있어요</span><span class="n" id="bc"></span></div></div>
+<div id="err" class="err" role="alert"></div>
+<button class="btn" data-a="run" id="run">점검하기</button>
+<p class="s muted">글은 이 화면 안에서만 점검하고 저장하지 않아요.</p></div>
+<div class="stack" id="summary"></div></div></section>
+<section class="view" id="title"></section><section class="view" id="body"></section><section class="view" id="fix"></section><section class="view" id="recheck"></section><section class="view" id="history"></section>
+<section class="view" id="rules"><div class="head"><h1>내 점검 기준</h1><p class="muted">읽기 쉬움을 위한 기준이며 검색 엔진의 공식 기준이 아니에요.</p></div>
+<div class="card stack" style="max-width:560px">
+<div class="cols" style="grid-template-columns:1fr 1fr;gap:12px"><div><label class="f" for="r1">제목 최소 글자</label><input class="in" id="r1" type="number" inputmode="numeric" min="10" max="60"></div><div><label class="f" for="r2">제목 최대 글자</label><input class="in" id="r2" type="number" inputmode="numeric" min="10" max="60"></div>
+<div><label class="f" for="r3">긴 문장 글자</label><input class="in" id="r3" type="number" inputmode="numeric" min="30" max="150"></div><div><label class="f" for="r4">긴 문단 줄 수</label><input class="in" id="r4" type="number" inputmode="numeric" min="2" max="15"></div></div>
+<div><label class="f" for="r5">반복 점검에서 뺄 말 (쉼표로 구분)</label><input class="in" id="r5" placeholder="예: 제품 이름"></div>
+<div id="rerr" class="err" role="alert"></div><button class="btn" data-a="saveRules">기준 적용</button><button class="btn sec" data-a="resetRules">처음 기준으로 되돌리기</button></div></section>
+<section class="view" id="my"></section>
+</main>
+<style>
+dialog{border:0;border-radius:22px;padding:24px;width:min(440px,calc(100vw - 32px));color:var(--ink);box-shadow:0 20px 60px rgba(18,52,77,.25)}dialog::backdrop{background:rgba(18,52,77,.4)}
+#toast{position:fixed;z-index:20;left:50%;bottom:100px;transform:translateX(-50%);background:var(--ink);color:#fff;border-radius:12px;padding:12px 16px;font-size:14px;font-weight:600;max-width:calc(100vw - 40px);opacity:0;pointer-events:none;transition:opacity .2s}#toast.on{opacity:1}
+.hero{background:linear-gradient(120deg,#D9F7DC,#CFE8FF);color:var(--dark);border-radius:22px;padding:20px}.hero strong{display:inline-block;background:#fff;color:var(--dark);border-radius:999px;padding:4px 18px;font-size:28px;line-height:36px;font-weight:800;margin:8px 0}.hero p{color:#2B4C60}
+.link{width:100%;display:flex;align-items:center;gap:10px;min-height:52px;border:0;border-bottom:1px solid var(--line);background:none;text-align:left;padding:8px 0}.link:last-child{border:0}.link>span:first-child{flex:1;font-weight:600}
+.ad{border:1px dashed #B9C0BC;border-radius:14px;padding:14px;text-align:center;color:var(--muted);font-size:14px}
+.quote{background:var(--bg);border-radius:12px;padding:10px 12px;margin-top:8px;font-size:15px;line-height:24px}.quote.new{background:var(--soft)}
+.serp{border:1px solid var(--line);border-radius:14px;padding:14px;margin-top:4px}.serp b{font-size:17px;color:var(--primary)}.serp .cut{color:#8A9690;text-decoration:line-through;font-weight:500}
+.src{white-space:pre-wrap;line-height:1.85;max-height:70vh;overflow:auto}
+.pick{display:flex;gap:12px;cursor:pointer}.pick>div{flex:1}.pick input{width:24px;height:24px;flex:none;accent-color:var(--primary);margin:0}
+.cmp{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:4px 12px;align-items:center;padding:10px 0}.bar{grid-column:1/-1;height:8px;border-radius:4px;background:var(--soft);overflow:hidden;position:relative}.bar i{position:absolute;inset:0 auto 0 0;border-radius:4px}
+.kv{display:grid;grid-template-columns:auto 1fr;gap:10px 20px;margin:0}.kv dt{color:var(--muted)}.kv dd{margin:0;font-weight:600;text-align:right}
+</style>
+<dialog id="dlg"></dialog><div id="toast" role="status"></div>
+<script>
+{
+const $=i=>document.getElementById(i),esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+/* ---------- 점검 규칙 ---------- */
+const seg=new Intl.Segmenter('ko',{granularity:'grapheme'}),len=s=>[...seg.segment(s)].length;
+const LINE=24; // 휴대폰 한 줄을 약 24자로 어림
+const HARD=[['용이합니다','쉽습니다'],['용이하다','쉽다'],['용이한','쉬운'],['용이하게','쉽게'],['용이해요','쉬워요'],['상기한','위에서 말한'],['상기의','위의'],['하기의','아래의'],['금번','이번'],['익일','다음 날'],['익월','다음 달'],['차주에','다음 주에'],['구비하고','갖추고'],['구비한','갖춘'],['구비되어','갖춰져'],['상이합니다','다릅니다'],['상이한','다른'],['상이하게','다르게'],['기재된','적힌'],['기재해','적어'],['수령한','받은'],['수령했습니다','받았습니다'],['소요됩니다','걸립니다'],['소요되는','걸리는'],['소요된','걸린'],['필히','꼭'],['제반','여러'],['현저히','눈에 띄게'],['무방합니다','괜찮습니다'],['미연에','미리'],['명기된','적힌'],['지참하세요','챙기세요'],['지참하고','챙기고']];
+const hardRe=new RegExp('(?<![가-힣])('+HARD.map(h=>h[0]).join('|')+')','g'),hardMap=new Map(HARD);
+const JOSA=['에서는','으로는','에서','에게','까지','부터','보다','처럼','이나','으로','은','는','이','가','을','를','의','에','도','만','로','와','과'];
+const STOP=new Set('그리고 하지만 그래서 그런데 그러나 있는 없는 하는 있습니다 합니다 것은 것이 것을 때문에 위해 대한 통해 함께 이번 우리 저는 제가 같은 많은 모든 어떤 이런 그런 경우 정도'.split(' '));
+function split(text){const out=[];let p=0;text.split('\n').forEach((line,li)=>{let st=0;const re=/[.!?…]+["'”’)\]]*(?=\s|$)/g;let m;const push=(a,z)=>{const raw=line.slice(a,z),t=raw.trim();if(t){const o=p+a+raw.indexOf(t);out.push({text:t,at:o,end:o+t.length,line:li})}};
+ while(m=re.exec(line)){const e=m.index+m[0].length;if(/^\s*\d+$/.test(line.slice(st,m.index)))continue;push(st,e);st=e}push(st,line.length);p+=line.length+1});return out}
+const jong=c=>(c.charCodeAt(0)-0xAC00)%28;
+function cutPoint(s){const tone=/니다[.!?…"'”’)]*$/.test(s)?'n':/요[.!?…"'”’)]*$/.test(s)?'y':'';const L=[];const re=/(지만|는데|인데|으며|며|면서|고|아서|어서|해서|때문에|므로),? /g;let m;
+ while(m=re.exec(s)){const end=m.index+m[0].length,left=s.slice(0,m.index),right=s.slice(end),pc=left.slice(-1);if(len(left)<14||len(right)<14)continue;if(m[1]==='고'&&/^(있|싶|나|보|계)/.test(right))continue;
+  const conj={지만:'하지만',는데:'그런데',인데:'그런데',으며:'그리고',고:'그리고'}[m[1]];let ed='';
+  if(tone&&conj&&pc){if(m[1]!=='인데'&&jong(pc)===20)ed=left+(tone==='n'?'습니다. ':'어요. ')+conj+' '+right;
+   else if(m[1]==='지만'&&pc==='이'&&!/[보쓰붙높줄놓섞]이$/.test(left))ed=left.slice(0,-1)+(tone==='n'?'입니다. ':jong(left.slice(-2,-1))?'이에요. ':'예요. ')+conj+' '+right;
+   else if(m[1]==='인데')ed=left+(tone==='n'?'입니다. ':jong(pc)?'이에요. ':'예요. ')+conj+' '+right}
+  L.push({at:end,word:m[1],ed,d:Math.abs(len(left)-len(right))-(ed?1000:0)})}
+ return L.sort((a,b)=>a.d-b.d)[0]||null}
+function repeats(text,kws,skip){const toks=[...text.matchAll(/[가-힣]{2,}/g)].map(m=>m[0]).filter(w=>!STOP.has(w)&&!/(니다|어요|아요|해요|세요|네요)$/.test(w));
+ const cand=w=>{const a=[w];JOSA.forEach(j=>{if(w.endsWith(j)&&w.length-j.length>=2)a.push(w.slice(0,-j.length))});return a};
+ const c={};toks.forEach(w=>cand(w).forEach(x=>c[x]=(c[x]||0)+1));const g={};toks.forEach(w=>{const b=cand(w).sort((x,y)=>c[y]-c[x]||y.length-x.length)[0];g[b]=(g[b]||0)+1});
+ const no=new Set([...kws.flatMap(k=>[k,...k.split(/\s+/)]),...skip]);return Object.entries(g).filter(([w,n])=>n>3&&!no.has(w)&&!STOP.has(w)).sort((a,b)=>b[1]-a[1]).map(([word,n])=>({word,n}))}
+function titleCheck(t,kws,R){const n=len(t),size=n<R.min?'짧음':n>R.max?'긺':'알맞음';const ks=kws.map(k=>{const i=t.indexOf(k);return{k,pos:i<0?'없음':i<t.length/3?'앞쪽':i<t.length*2/3?'가운데':'끝쪽'}});
+ return{t,n,size,ks,num:/\d/.test(t),br:/[\[\](){}<>【】]/.test(t),bad:(size!=='알맞음'?1:0)+(ks.some(x=>x.pos==='끝쪽'||x.pos==='없음')?1:0)}}
+function analyze(t,b,kws,R){const ss=split(b),lens=ss.map(s=>len(s.text));const long=ss.filter((s,i)=>lens[i]>R.sent).map(s=>({...s,n:len(s.text),cut:cutPoint(s.text)}));
+ let p=0;const paras=[];b.split('\n').forEach(l=>{if(l.trim())paras.push({text:l,at:p,end:p+l.length,no:paras.length+1,lines:Math.ceil(len(l)/LINE)});p+=l.length+1});
+ const paraOf=o=>(paras.find(x=>o>=x.at&&o<=x.end)||{}).no;long.forEach(s=>s.para=paraOf(s.at));
+ const longP=paras.filter(x=>x.lines>R.para),rep=repeats(b,kws,R.skip),hard=[...b.matchAll(hardRe)].map(m=>({word:m[1],to:hardMap.get(m[1]),at:m.index,para:paraOf(m.index)}));
+ const fixes=[];ss.forEach(s=>{const L=long.find(x=>x.at===s.at);let e=L&&L.cut&&L.cut.ed||s.text;const h=[...s.text.matchAll(hardRe)].length;e=e.replace(hardRe,w=>hardMap.get(w));if(e!==s.text)fixes.push({at:s.at,end:s.end,from:s.text,to:e,why:[L&&L.cut&&L.cut.ed?'긴 문장':'',h?'어려운 말':''].filter(Boolean),on:true})});
+ const title=titleCheck(t,kws,R);return{title,body:b,kws,ss,avg:ss.length?Math.round(lens.reduce((a,c)=>a+c,0)/ss.length):0,max:Math.max(0,...lens),paras,long,longP,rep,hard,fixes,kf:kws.map(k=>({k,n:b.split(k).length-1})),
+ cnt:{'제목':title.bad,'긴 문장':long.length,'긴 문단':longP.length,'반복 표현':rep.length,'어려운 말':hard.length}}}
+const sum=c=>Object.values(c).reduce((a,x)=>a+x,0);
+/* ---------- 상태 ---------- */
+const DEF={min:20,max:28,sent:60,para:5,skip:[]},EX={t:'한 달 동안 주말마다 들고 다니며 직접 써 본 가벼운 캠핑 의자 후기',k:'캠핑 의자',b:`주말마다 캠핑을 다니다 보니 무거운 의자가 늘 부담이었습니다. 그래서 이번에는 정말 가벼운 캠핑 의자를 골라 한 달 동안 써 봤습니다.
+
+의자를 펴는 데 걸리는 시간은 처음에 5분 정도였지만 몇 번 해 보니 요령이 생겨서 나중에는 2분 안에 혼자서도 충분히 펼 수 있었습니다. 접는 방법도 정말 간단해서 설치가 용이합니다.
+
+무게는 1kg이 조금 넘는 편이지만 가방에 넣고 오래 걸으면 어깨에 무게가 느껴져서 짧은 거리를 이동할 때 쓰는 편이 더 잘 맞는다고 생각했습니다. 상기한 무게는 가방을 포함한 값입니다. 앉았을 때 등받이는 정말 편했고 허리도 잘 받쳐 주었습니다. 다만 바닥이 고르지 않은 곳에서는 조금 흔들렸습니다.
+
+정리하면 짐을 줄이고 싶은 분에게 정말 좋은 선택입니다. 구입 전에는 무게와 접은 크기를 필히 확인해 보세요.`};
+const CUT=26,S={R:{...DEF},r:null,left:2,login:false,cands:['캠핑 의자 한 달 써 본 솔직 후기, 무게와 편안함','캠핑 의자 후기'],draft:null,after:null,blog:'네이버 블로그',hist:[{d:'예시 · 어제',t:'가을 산책길에서 만난 조',n:0},{d:'예시 · 지난주',t:'전기요금 아끼는 작은 습',n:5}]};
+const TAG={'제목':'ok','긴 문장':'red','긴 문단':'red','반복 표현':'amb','어려운 말':'blu'};
+const kws=()=>$('k').value.split(',').map(x=>x.trim()).filter(Boolean);
+const toast=m=>{const e=$('toast');e.textContent=m;e.classList.add('on');clearTimeout(e._);e._=setTimeout(()=>e.classList.remove('on'),2400)};
+const copy=async(x,ok)=>{try{await navigator.clipboard.writeText(x);toast(ok)}catch{toast('복사하지 못했어요. 글자를 길게 눌러 복사해 주세요')}};
+const ROOT={check:'check',title:'title',body:'body',fix:'body',recheck:'body',history:'history',rules:'history',my:'my'};
+$('nav').innerHTML='<div class="logo"><i><b></b><b></b><b></b><b></b></i>제목거울</div>'+[['check','점검','<path d="M3 11l9-7 9 7v9a1 1 0 0 1-1 1h-5v-6H9v6H4a1 1 0 0 1-1-1z"/>'],['title','제목','<path d="M5 6h14M12 6v13"/>'],['body','본문','<rect x="4" y="3" width="16" height="18" rx="3"/><path d="M8 8h8M8 12h8M8 16h5"/>'],['history','기록','<circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/>'],['my','내 정보','<circle cx="12" cy="8" r="4"/><path d="M4 21c1-4 4-6 8-6s7 2 8 6"/>']].map(([i,n,p])=>`<button data-go="${i}"${i==='body'?' class="mid"':''}><span><svg viewBox="0 0 24 24" aria-hidden="true">${p}</svg></span>${n}</button>`).join('');
+function go(v){document.querySelectorAll('.view').forEach(e=>e.classList.toggle('on',e.id===v));document.querySelectorAll('nav button').forEach(b=>{const o=b.dataset.go===ROOT[v];b.classList.toggle('on',o);o?b.setAttribute('aria-current','page'):b.removeAttribute('aria-current')});draw();scrollTo(0,0)}
+const head=(h,p,back)=>`<div class="head">${back?`<button class="btn sec sm" data-go="${back[0]}" style="margin-bottom:12px">← ${back[1]}</button>`:''}<h1>${h}</h1><p class="muted">${p}</p></div>`;
+const none='<div class="card stack"><p>아직 점검한 글이 없어요.</p><button class="btn" data-go="check">점검하러 가기</button></div>';
+const ad=()=>S.login&&S.pro?'':'<div class="ad">광고 자리 (무료 요금제)</div>';
+function marked(r){const m=[];r.long.forEach(s=>m.push([s.at,s.end]));let o='',p=0;const words=t=>{let h=esc(t);return h.replace(new RegExp(hardRe.source,'g'),'<mark class="w">$1</mark>')};m.sort((a,b)=>a[0]-b[0]).forEach(([a,z])=>{o+=words(r.body.slice(p,a))+'<mark>'+words(r.body.slice(a,z))+'</mark>';p=z});return o+words(r.body.slice(p))}
+/* ---------- 화면 ---------- */
+function draw(){const r=S.r;$('left').textContent=`오늘 남은 무료 점검 ${S.left}회`;document.querySelectorAll('.acct').forEach(b=>b.textContent=S.login?'내 정보':'로그인');
+ $('summary').innerHTML=!r?'<div class="card"><p class="muted">제목과 본문을 붙여 넣으면 점검해 드려요.</p></div>':`<div class="hero"><p>점검 요약</p><strong class="n">${sum(r.cnt)?'고칠 곳 '+sum(r.cnt)+'군데':'고칠 곳을 찾지 못했어요'}</strong><p class="s">점수 대신 항목별로 이유와 함께 보여 드려요. 검색 순위를 보장하지 않아요.</p></div>
+ <div class="card">${Object.entries(r.cnt).map(([k,n])=>`<button class="link" data-go="${k==='제목'?'title':'body'}"${k==='제목'?'':` data-to="s-${k.replace(' ','')}"`}><span>${k}</span><span class="tag n ${n?TAG[k]:'ok'}">${n?n+'군데':'없음'}</span><span aria-hidden="true">›</span></button>`).join('')}</div>
+ <button class="btn" data-go="fix"${r.fixes.length?'':' disabled'}>고친 예 보기 (${r.fixes.length}개)</button><button class="btn sec" data-a="share">결과 요약 공유</button>${ad()}`;
+ if(!r){['title','body','fix','recheck'].forEach(i=>$(i).innerHTML=head({title:'제목 점검',body:'본문 점검',fix:'고친 예',recheck:'다시 점검'}[i],'')+none)}else{
+ const t=r.title,cutA=[...t.t].slice(0,CUT).join(''),cutB=[...t.t].slice(CUT).join('');
+ $('title').innerHTML=head('제목 점검',esc(t.t))+`<div class="cols"><div class="stack"><div class="card"><div class="item"><div class="row bt"><b>글자 수</b><span class="tag ${t.size==='알맞음'?'ok':'amb'}">${t.n}자 · ${t.size}</span></div><p class="s muted">${t.size==='긺'?`기준은 ${S.R.min}~${S.R.max}자예요. ${t.n-S.R.max}자쯤 줄이면 기준 안에 들어와요.`:t.size==='짧음'?`기준은 ${S.R.min}~${S.R.max}자예요. 어떤 글인지 알려 주는 말을 더해 보세요.`:'기준 안에 있어요.'}</p></div>
+ ${t.ks.map(k=>`<div class="item"><div class="row bt"><b>핵심어 “${esc(k.k)}”</b><span class="tag ${k.pos==='앞쪽'||k.pos==='가운데'?'ok':'amb'}">${k.pos}</span></div><p class="s muted">${k.pos==='끝쪽'?'앞쪽으로 옮기면 눈에 먼저 들어와요.':k.pos==='없음'?'제목에 핵심어가 없어요. 필요하면 넣어 보세요.':'잘 보이는 자리에 있어요.'}</p></div>`).join('')||'<div class="item"><b>핵심어</b><p class="s muted">점검 화면에서 핵심어를 넣으면 위치를 알려 드려요.</p></div>'}
+ <div class="item"><div class="row bt"><b>숫자 · 괄호</b><span class="s">${t.num?'숫자 있음':'숫자 없음'} · ${t.br?'괄호 있음':'괄호 없음'}</span></div></div></div>
+ <div class="card"><h2>모바일 검색 결과 미리보기</h2><div class="serp"><p class="s muted">${esc(S.blog)}</p><b>${esc(cutA)}${cutB?`<span class="cut">${esc(cutB)}</span>`:''}</b></div><p class="s muted" style="margin-top:8px">${cutB?`${CUT}자 뒤가 잘릴 수 있어요. `:''}예상이며, 휴대폰과 앱에 따라 달라요.</p></div></div>
+ <div class="card"><h2>제목 후보 비교</h2>${[t.t,...S.cands].map((c,i)=>{const x=titleCheck(c,r.kws,S.R);return`<div class="item"><div class="row bt" style="align-items:flex-start"><b>${esc(c)}</b>${i?`<button class="btn sec sm" data-a="delCand" data-i="${i-1}" aria-label="후보 지우기">지우기</button>`:'<span class="tag ok">지금 제목</span>'}</div><div class="row" style="flex-wrap:wrap;margin-top:8px"><span class="tag ${x.size==='알맞음'?'ok':'amb'}">${x.n}자 · ${x.size}</span>${x.ks.map(k=>`<span class="tag ${k.pos==='앞쪽'||k.pos==='가운데'?'ok':'amb'}">핵심어 ${k.pos}</span>`).join('')}<span class="tag ${x.n>CUT?'amb':'ok'}">${x.n>CUT?'잘릴 수 있음':'다 보임'}</span></div></div>`}).join('')}
+ <form data-f="cand" style="margin-top:16px"><label class="f" for="cand">새 후보</label><input class="in" id="cand" maxlength="100" placeholder="비교할 제목을 적어 주세요"><button class="btn sec" style="margin-top:8px">후보 추가</button></form></div></div>`;
+ const box=(id,h,tag,rows,empty)=>`<div class="card" id="s-${id}"><div class="row bt" style="margin-bottom:12px"><h2 style="margin:0">${h}</h2><span class="tag ${rows.length?tag:'ok'}">${rows.length?rows.length+'군데':'없음'}</span></div>${rows.join('')||`<p class="muted">${empty}</p>`}</div>`;
+ $('body').innerHTML=head('본문 점검',`${len(r.body.replace(/\s/g,'')).toLocaleString()}자(공백 제외) · 문장 ${r.ss.length}개 · 문단 ${r.paras.length}개`)+`<div class="cols"><div class="stack"><div class="card"><dl class="kv"><dt>평균 문장</dt><dd>${r.avg}자</dd><dt>가장 긴 문장</dt><dd>${r.max}자</dd>${r.kf.map(k=>`<dt>“${esc(k.k)}”</dt><dd>${k.n}번</dd>`).join('')}</dl></div>
+ ${box('긴문장','긴 문장','red',r.long.map(s=>`<div class="item"><p class="s"><b>${s.para}문단 · ${s.n}자</b></p><div class="quote">${s.cut?esc(s.text.slice(0,s.cut.at))+'<b style="color:var(--red)"> / </b>'+esc(s.text.slice(s.cut.at)):esc(s.text)}</div><p class="s muted" style="margin-top:6px">${s.cut?'빗금 자리에서 두 문장으로 나누면 읽기 쉬워져요.':'나눌 자리를 찾지 못했어요. 덜 중요한 말을 빼 보세요.'}</p></div>`),`${S.R.sent}자를 넘는 문장이 없어요.`)}
+ ${box('긴문단','긴 문단','red',r.longP.map(p=>`<div class="item"><b>${p.no}문단 · 약 ${p.lines}줄</b><div class="quote">${esc([...p.text].slice(0,40).join(''))}…</div><p class="s muted" style="margin-top:6px">내용이 바뀌는 곳에서 줄을 바꿔 보세요. 기준은 ${S.R.para}줄이에요.</p></div>`),`${S.R.para}줄을 넘는 문단이 없어요.`)}
+ ${box('반복표현','반복 표현','amb',r.rep.map(x=>`<div class="item row bt"><div><b>${esc(x.word)}</b> <span class="muted n">${x.n}번</span><p class="s muted">일부를 빼거나 다른 말로 바꿔 보세요.</p></div><button class="btn sec sm" data-a="skip" data-w="${esc(x.word)}">빼고 보기</button></div>`),'네 번 넘게 쓴 말이 없어요.'.replace('네 번 넘게','세 번 넘게'))}
+ ${box('어려운말','어려운 말','blu',r.hard.map(x=>`<div class="item row bt"><span>${esc(x.word)} → <b>${esc(x.to)}</b></span><span class="s muted">${x.para}문단</span></div>`),'목록에 있는 어려운 말이 없어요.')}
+ <button class="btn" data-go="fix"${r.fixes.length?'':' disabled'}>고친 예 보기 (${r.fixes.length}개)</button></div>
+ <div class="card"><h2>원문에서 보기</h2><p class="s muted" style="margin-bottom:12px"><mark>파란 밑줄</mark>은 긴 문장, <mark class="w">초록 칠</mark>은 어려운 말이에요.</p><div class="src">${marked(r)}</div></div></div>`;
+ const on=r.fixes.filter(f=>f.on).length;
+ $('fix').innerHTML=head('고친 예 고르기','원래 글은 그대로 두고, 고른 것만 새 글에 넣어요.',['body','본문 점검'])+(r.fixes.length?`<div class="stack"><div class="card">${r.fixes.map((f,i)=>`<label class="pick item"><input type="checkbox" id="fx${i}" data-i="${i}"${f.on?' checked':''}><div><div class="row">${f.why.map(w=>`<span class="tag ${TAG[w]}">${w}</span>`).join('')}</div><div class="cols" style="gap:8px"><div class="quote"><span class="s muted">원래 문장</span><br>${esc(f.from)}</div><div class="quote new"><span class="s muted">고친 예</span><br>${esc(f.to)}</div></div></div></label>`).join('')}</div>
+ <button class="btn" data-a="apply"${on?'':' disabled'}>고른 ${on}개를 넣어 새 글 만들기</button><button class="btn sec" data-a="copyFix"${on?'':' disabled'}>고른 문장만 복사</button><p class="info">정해진 규칙으로 만든 예시예요. 말투와 뜻이 맞는지 꼭 읽어 보세요. 반복 표현과 긴 문단은 직접 고쳐 주세요.</p></div>`:'<div class="card">보여 드릴 고친 예가 없어요.</div>');
+ const a=S.after,mx=Math.max(1,...Object.values(r.cnt));
+ $('recheck').innerHTML=head('다시 점검','새 글을 더 고친 뒤 다시 점검해 보세요.',['fix','고친 예'])+(S.draft==null?'<div class="card stack"><p>먼저 고친 예를 골라 새 글을 만들어 주세요.</p><button class="btn" data-go="fix">고친 예 고르기</button></div>':`<div class="cols"><div class="card stack"><div><label class="f" for="dt">새 제목</label><input class="in" id="dt" maxlength="100" value="${esc(S.dt)}"></div><div><label class="f" for="db">새 본문</label><textarea class="in" id="db">${esc(S.draft)}</textarea></div><button class="btn" data-a="re">다시 점검하기</button><button class="btn sec" data-a="copyNew">새 글 복사</button></div>
+ <div class="stack">${a?`<div class="hero"><p>고칠 곳</p><strong class="n">${sum(r.cnt)}군데 → ${sum(a.cnt)}군데</strong><p class="s">옅은 하늘색 막대가 처음, 초록·파랑 막대가 지금이에요.</p></div><div class="card">${Object.keys(r.cnt).map(k=>`<div class="cmp"><b>${k}</b><span class="n">${r.cnt[k]} → ${a.cnt[k]}</span><div class="bar"><i style="width:${r.cnt[k]/mx*100}%;background:#C9E6F5"></i><i style="width:${a.cnt[k]/mx*100}%;background:var(--grad)"></i></div></div>`).join('')}</div>${S.done.length?`<div class="card"><h2>고친 곳</h2>${S.done.map(x=>`<p class="item s"><mark class="done">${esc(x)}</mark></p>`).join('')}</div>`:''}<button class="btn sec" data-a="share">결과 요약 공유</button>`:''}</div></div>`)}
+ $('history').innerHTML=head('점검 기록','본문은 남기지 않고 결과만 남겨요.')+(S.login?`<div class="stack"><div class="card">${S.hist.map((h,i)=>`<div class="item row bt"><div><p class="s muted">${h.d}</p><b>${esc(h.t)}…</b></div><span class="tag ${h.n?'amb':'ok'}">${h.n?h.n+'곳 남음':'고칠 곳 없음'}</span></div>`).join('')||'<p>아직 점검 기록이 없어요.</p>'}</div><button class="btn sec" data-go="rules">내 점검 기준</button></div>`:'<div class="card stack"><p>로그인하면 점검 결과가 저장되고 휴대폰과 PC에서 함께 볼 수 있어요.</p><button class="btn" data-a="login">로그인</button><button class="btn sec" data-go="rules">내 점검 기준</button></div>');
+ $('my').innerHTML=head('내 정보',S.login?'예시 계정으로 로그인한 상태예요.':'로그인하지 않아도 점검할 수 있어요.')+`<div class="cols"><div class="card stack"><dl class="kv"><dt>요금제</dt><dd>${S.pro?'구독':'무료 · 광고 있음'}</dd><dt>오늘 남은 점검</dt><dd>${S.pro?'제한 없음':S.left+' / 3회'}</dd></dl><div><label class="f" for="blog">주로 쓰는 블로그</label><select class="in" id="blog">${['네이버 블로그','티스토리','기타'].map(x=>`<option${x===S.blog?' selected':''}>${x}</option>`).join('')}</select></div><button class="btn sec" data-go="rules">내 점검 기준</button><button class="btn ${S.login?'sec':''}" data-a="${S.login?'logout':'login'}">${S.login?'로그아웃':'로그인'}</button>${S.login?'<button class="btn sec" data-a="wipe" style="color:var(--red)">기록 모두 지우기</button>':''}</div>
+ <div class="card stack"><h2 style="margin:0">요금제</h2><div class="item"><b>무료</b><p class="s muted">하루 3회 점검, 화면 아래 광고</p></div><div class="item"><b>구독</b><p class="s muted">점검 횟수 제한 없음, 광고 없음 · 가격 미정</p></div><button class="btn sec" data-a="pro">${S.pro?'무료 화면으로 보기':'구독 화면 미리 보기'}</button><button class="btn sec" data-a="refill">시안용: 점검 횟수 되돌리기</button></div></div>`;
+}
+/* ---------- 동작 ---------- */
+function counts(){$('tc').textContent=len($('t').value)+'자';$('bc').textContent=len($('b').value).toLocaleString()+'자';$('sample').textContent=$('b').value===EX.b?'예시 글이 들어 있어요':''}
+function run(first){const t=$('t').value.trim(),b=$('b').value.trim(),e=[];if(!t)e.push('제목을 넣어 주세요');if(len(b)<100||len(b)>20000)e.push('본문은 100자에서 2만 자 사이로 넣어 주세요');if(kws().length>2)e.push('핵심어는 2개까지 정할 수 있어요');if(!first&&!S.left&&!S.pro)e.push('오늘 무료 점검을 다 썼어요. 내일 다시 쓸 수 있어요');$('err').innerHTML=e.map(esc).join('<br>');if(e.length)return;
+ S.r=analyze(t,b,kws(),S.R);S.draft=S.after=null;S.done=[];if(!first){if(!S.pro)S.left--;S.hist.unshift({d:'오늘',t:[...t].slice(0,15).join(''),n:sum(S.r.cnt)});draw();toast('점검을 마쳤어요');if(innerWidth<900)$('summary').scrollIntoView({behavior:matchMedia('(prefers-reduced-motion:reduce)').matches?'auto':'smooth'})}}
+const again=()=>{if(S.r){const o=S.r;S.r=analyze(o.title.t,o.body,o.kws,S.R)}};
+const shareText=()=>{const c=(S.after||S.r).cnt;return`제목거울 점검 요약\n고칠 곳 ${sum(c)}군데\n`+Object.entries(c).map(([k,n])=>`${k} ${n}`).join('\n')};
+const fillRules=()=>{const R=S.R;$('r1').value=R.min;$('r2').value=R.max;$('r3').value=R.sent;$('r4').value=R.para;$('r5').value=R.skip.join(', ')};
+const dlg=h=>{$('dlg').innerHTML=h;$('dlg').showModal()};
+const A={run:()=>run(),clear(){['t','k','b'].forEach(i=>$(i).value='');S.r=S.draft=null;counts();draw();$('t').focus()},acct:()=>S.login?go('my'):A.login(),
+ login:()=>dlg('<div class="stack"><h2 style="margin:0">로그인</h2><p>설계서에는 비밀번호 없이 메일로 받은 링크를 눌러 로그인하도록 되어 있어요.</p><p class="info">프로토타입이라 실제 메일은 보내지 않아요. 아래 단추를 누르면 로그인된 화면을 볼 수 있어요.</p><button class="btn" data-a="doLogin">로그인된 화면 보기</button><button class="btn sec" data-a="close">닫기</button></div>'),
+ doLogin(){S.login=true;$('dlg').close();draw();toast('로그인된 화면이에요')},logout(){S.login=false;draw()},close:()=>$('dlg').close(),
+ share:()=>dlg(`<div class="stack"><h2 style="margin:0">결과 요약 공유</h2><p>제목과 본문은 빼고 아래 내용만 보내요.</p><div class="quote" style="white-space:pre-line;margin:0">${esc(shareText())}</div><button class="btn" data-a="copyShare">요약 복사</button><button class="btn sec" data-a="close">닫기</button><p class="s muted">공유 링크 만들기는 개발할 때 연결해요.</p></div>`),
+ copyShare(){const x=shareText();$('dlg').close();copy(x,'요약을 복사했어요')},
+ delCand(b){S.cands.splice(+b.dataset.i,1);draw()},skip(b){S.R.skip.push(b.dataset.w);again();fillRules();draw();toast(`“${b.dataset.w}”을(를) 빼고 점검했어요`)},
+ copyFix:()=>copy(S.r.fixes.filter(f=>f.on).map(f=>f.to).join('\n'),'고른 문장을 복사했어요'),
+ apply(){let b=S.r.body;[...S.r.fixes].reverse().forEach(f=>{if(f.on)b=b.slice(0,f.at)+f.to+b.slice(f.end)});S.draft=b;S.dt=S.r.title.t;S.after=null;A.re();go('recheck')},
+ re(){if($('dt')&&S.after){S.dt=$('dt').value;S.draft=$('db').value}S.after=analyze(S.dt,S.draft,S.r.kws,S.R);S.done=S.r.fixes.filter(f=>!S.draft.includes(f.from)).map(f=>f.from);draw()},
+ copyNew:()=>copy($('dt').value+'\n\n'+$('db').value,'새 글을 복사했어요'),
+ saveRules(){const v=i=>+$(i).value,e=[];if(!(v('r1')>=10&&v('r2')<=60&&v('r1')<v('r2')))e.push('제목 기준은 10~60자 사이이고, 최소가 최대보다 작아야 해요');if(!(v('r3')>=30&&v('r3')<=150))e.push('문장 기준은 30~150자 사이예요');if(!(v('r4')>=2&&v('r4')<=15))e.push('문단 기준은 2~15줄 사이예요');$('rerr').innerHTML=e.join('<br>');if(e.length)return;S.R={min:v('r1'),max:v('r2'),sent:v('r3'),para:v('r4'),skip:$('r5').value.split(',').map(x=>x.trim()).filter(Boolean)};again();draw();toast('기준을 적용했어요')},
+ resetRules(){S.R={...DEF,skip:[]};fillRules();again();draw();toast('처음 기준으로 되돌렸어요')},pro(){S.pro=!S.pro;if(S.pro)S.login=true;draw()},refill(){S.left=3;draw();toast('3회로 되돌렸어요')},
+ wipe:()=>dlg('<div class="stack"><h2 style="margin:0">기록을 모두 지울까요?</h2><p>지운 기록은 되돌릴 수 없어요.</p><button class="btn" data-a="doWipe">모두 지우기</button><button class="btn sec" data-a="close">취소</button></div>'),doWipe(){S.hist=[];$('dlg').close();draw();toast('기록을 지웠어요')}};
+document.addEventListener('click',e=>{const b=e.target.closest('[data-go],[data-a]');if(!b)return;if(b.dataset.go){go(b.dataset.go);if(b.dataset.to){const x=$(b.dataset.to);x&&scrollTo(0,x.getBoundingClientRect().top+scrollY-76)}}else A[b.dataset.a](b)});
+document.addEventListener('submit',e=>{if(e.target.dataset.f!=='cand')return;e.preventDefault();const v=$('cand').value.trim();if(!v)return;S.cands.push(v);draw()});
+document.addEventListener('input',e=>{const x=e.target;if(['t','b'].includes(x.id))counts();if(x.id==='dt')S.dt=x.value;if(x.id==='db')S.draft=x.value});
+document.addEventListener('change',e=>{const x=e.target;if(x.closest('.pick')){S.r.fixes[+x.dataset.i].on=x.checked;draw();$(x.id).focus()}if(x.id==='blog'){S.blog=x.value;draw()}});
+const boot=d=>{$('t').value=d.t??EX.t;$('k').value=d.k??EX.k;$('b').value=d.b??EX.b;fillRules();counts();run(true);go('check')},hot=window.claude?.hot;
+hot?.snapshot?.(()=>({t:$('t').value,k:$('k').value,b:$('b').value}));hot?.ready?hot.ready(d=>boot(d||{})):boot(hot?.data||{});
+}
+</script></body></html>
