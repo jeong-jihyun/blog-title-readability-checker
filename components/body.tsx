@@ -21,12 +21,12 @@ function Box({ kind, n, empty, children }: { kind: Kind; n: number; empty: strin
 export function BodyScreen() {
   const { result: r, rules, changeRules, say } = useApp()
   useEffect(() => { const e = location.hash && document.getElementById(location.hash.slice(1)); if (e) scrollTo(0, e.getBoundingClientRect().top + scrollY - 76) }, [])
-  if (!r) return <><Head title="본문 점검" sub="문장과 문단, 표현을 봐요." /><NeedCheck /></>
+  if (!r) return <><Head title="본문" line="술술 읽히는 글인가요?" art="body" sub="문장과 문단, 표현을 봐요." /><NeedCheck /></>
   const topics = findTopics(r.body, r.title.text, r.keywords, repeatLimit(r.body) + 1).filter(x => x.count > repeatLimit(r.body)).slice(0, 8)
   const skip = (w: string) => { if (rules.skip.length >= 30) return say('뺄 말은 30개까지 넣을 수 있어요'); void changeRules({ ...rules, skip: [...rules.skip, w] }); say(`‘${w}’ 빼고 다시 봤어요`) }
   return (
     <>
-      <Head title="본문 점검" sub={`${len(r.body.replace(/\s/g, '')).toLocaleString()}자(공백 제외) · 문장 ${r.sentences}개 · 문단 ${r.paragraphs}개`} />
+      <Head title="본문" line="술술 읽히는 글인가요?" art="body" sub={`${len(r.body.replace(/\s/g, '')).toLocaleString()}자(공백 제외) · 문장 ${r.sentences}개 · 문단 ${r.paragraphs}개`} />
       <div className="cols">
         <div className="stack">
           <div className="card"><dl className="kv"><dt>평균 문장</dt><dd>{r.average}자</dd><dt>가장 긴 문장</dt><dd>{r.longest}자</dd>{r.keywordCount.map(k => <div key={k.word} style={{ display: 'contents' }}><dt>“{k.word}”</dt><dd>{k.count}번</dd></div>)}</dl></div>

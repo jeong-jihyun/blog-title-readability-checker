@@ -2,14 +2,16 @@
 import Link from 'next/link'
 import { useEffect, useRef, useState } from 'react'
 import { KIND_LABEL, KINDS, total, type Counts } from '@/lib/core'
+import { Art, type Scene } from './art'
 import { api, useApp, useSummary } from './store'
 
-export function Head({ title, sub, back }: { title: string; sub: React.ReactNode; back?: [string, string] }) {
-  return <div className="head">{back && <Link className="btn sec sm" href={back[0]}>← {back[1]}</Link>}<h1>{title}</h1><p className="muted">{sub}</p></div>
+/** 메뉴 이름, 친근한 한마디, 그림을 함께 보여 주는 화면 머리 */
+export function Head({ title, line, art, sub, back }: { title: string; line: string; art: Scene; sub: React.ReactNode; back?: [string, string] }) {
+  return <div className="head">{back && <Link className="btn sec sm" href={back[0]}>← {back[1]}</Link>}<div className="banner"><div><h1><span className="tag">{title}</span> <span className="line">{line}</span></h1><p className="muted">{sub}</p></div><Art name={art} /></div></div>
 }
 const STEPS = ['점검', '고치기', '확인하고 복사']
 export const Steps = ({ now }: { now: number }) => <ol className="steps">{STEPS.map((s, i) => <li key={s} aria-current={i === now ? 'step' : undefined}><span>{i + 1}</span>{s}</li>)}</ol>
-export const NeedCheck = () => !useApp().ready ? null : <div className="card stack narrow"><p>아직 점검한 글이 없어요.</p><Link className="btn" href="/">점검하러 가기</Link></div>
+export const NeedCheck = () => !useApp().ready ? null : <div className="card stack narrow center"><Art name="empty" className="art mid-art" /><p>아직 비춰 볼 글이 없어요.</p><Link className="btn" href="/">점검하러 가기</Link></div>
 export const Badge = ({ kind, n }: { kind: keyof Counts; n: number }) => <span className={`tag ${n ? kind : 'fine'}`}>{n ? `${n}군데` : '없음'}</span>
 
 export function Dialog({ open, onClose, children }: { open: boolean; onClose: () => void; children: React.ReactNode }) {

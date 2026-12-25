@@ -18,7 +18,7 @@ export function CheckScreen() {
   const empty = !input.title && !input.body && !input.keywords
   return (
     <>
-      <Head title="점검" sub="블로그 글 주소만 넣으면 제목과 본문을 읽어 와서 점검하고 고쳐 드려요." />
+      <Head title="점검" line="올리기 전에 한번 비춰 보세요" art="check" sub="블로그 글 주소만 넣으면 제목과 본문을 읽어 와서 점검하고 고쳐 드려요." />
       <Steps now={0} />
       <div className="cols">
         <div className="stack">

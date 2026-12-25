@@ -24,13 +24,13 @@ function AiCard() {
 }
 export function FixScreen() {
   const { result: r, fixes, ai, off, setOff, applyPicked, newTitle, me, say } = useApp(), router = useRouter()
-  if (!r) return <><Head title="고치기" sub="점검한 글을 고쳐요." /><NeedCheck /></>
+  if (!r) return <><Head title="고치기" line="조금만 다듬어 볼까요?" art="fix" sub="점검한 글을 고쳐요." /><NeedCheck /></>
   const n = fixes.filter((_, i) => !off.has(i)).length + (newTitle ? 1 : 0)
   const toggle = (i: number) => { const s = new Set(off); s.has(i) ? s.delete(i) : s.add(i); setOff(s) }
   const go = <button className="btn" disabled={!n || !!ai.step} onClick={() => { const e = applyPicked(); e.length ? say(e[0]) : router.push('/recheck') }}>{ai.step ? 'AI가 고치는 동안 기다려 주세요' : `고른 ${n}개로 글 고치기`}</button>
   return (
     <>
-      <Head title="고치기" sub="원래 글은 그대로 두고, 고른 것만 새 글에 넣어요." back={['/', '점검']} />
+      <Head title="고치기" line="조금만 다듬어 볼까요?" art="fix" sub="원래 글은 그대로 두고, 고른 것만 새 글에 넣어요." back={['/', '점검']} />
       <Steps now={1} />
       <div className="stack">
         <AiCard />
@@ -45,13 +45,13 @@ export function FixScreen() {
 }
 export function RecheckScreen() {
   const { result: r, first, draft, setDraft, after: a, applied, rules, me, recheck, goOn, copy, say } = useApp(), router = useRouter(), [errors, setErrors] = useState<string[]>([])
-  if (!r) return <><Head title="확인하고 복사" sub="고친 글을 확인하고 복사해요." /><NeedCheck /></>
-  if (!draft || !a) return <><Head title="확인하고 복사" sub="고친 글을 확인하고 복사해요." back={['/fix', '고치기']} /><Steps now={2} /><div className="card stack narrow"><p>고칠 것을 고르면 새 글을 만들어 드려요.</p><button className="btn" onClick={() => router.push('/fix')}>고치러 가기</button><button className="btn sec" onClick={() => recheck({ title: r.title.text, body: r.body })}>직접 고치기</button></div></>
+  if (!r) return <><Head title="확인하고 복사" line="다듬은 글을 확인해 보세요" art="copy" sub="고친 글을 확인하고 복사해요." /><NeedCheck /></>
+  if (!draft || !a) return <><Head title="확인하고 복사" line="다듬은 글을 확인해 보세요" art="copy" sub="고친 글을 확인하고 복사해요." back={['/fix', '고치기']} /><Steps now={2} /><div className="card stack narrow"><p>고칠 것을 고르면 새 글을 만들어 드려요.</p><button className="btn" onClick={() => router.push('/fix')}>고치러 가기</button><button className="btn sec" onClick={() => recheck({ title: r.title.text, body: r.body })}>직접 고치기</button></div></>
   const was = first ?? r.counts, same = draft.body === a.body && draft.title.trim() === a.title.text, left = total(a.counts)
   const max = Math.max(1, ...KINDS.flatMap(k => [was[k], a.counts[k]])), more = left > 0 && same && (a.fixes.length > 0 || (me.ai && (pickTargets(a).length > 0 || a.counts.title > 0)))
   return (
     <>
-      <Head title="확인하고 복사" sub="고친 글을 읽어 보고 블로그에 붙여 넣으세요." back={['/fix', '고치기']} />
+      <Head title="확인하고 복사" line="다듬은 글을 확인해 보세요" art="copy" sub="고친 글을 읽어 보고 블로그에 붙여 넣으세요." back={['/fix', '고치기']} />
       <Steps now={2} />
       <div className="cols">
         <form className="card stack" onSubmit={e => { e.preventDefault(); const x = recheck(draft); setErrors(x); if (!x.length) say('다시 점검했어요') }}>

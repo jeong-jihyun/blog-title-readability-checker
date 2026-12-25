@@ -9,12 +9,12 @@ const HINT: Record<Position, string> = { 앞쪽: '잘 보이는 자리에 있어
 
 export function TitleScreen() {
   const { result, rules, blog, candidates, setCandidates } = useApp(), [text, setText] = useState('')
-  if (!result) return <><Head title="제목 점검" sub="제목 길이와 핵심어 위치를 봐요." /><NeedCheck /></>
+  if (!result) return <><Head title="제목" line="한눈에 들어오는 제목인가요?" art="title" sub="제목 길이와 핵심어 위치를 봐요." /><NeedCheck /></>
   const t = result.title, shown = head(t.text, TITLE_CUT), rest = t.text.slice(shown.length)
   const add = () => { const v = text.trim(); if (v) { setCandidates([...candidates, v].slice(-10)); setText('') } }
   return (
     <>
-      <Head title="제목 점검" sub={t.text} />
+      <Head title="제목" line="한눈에 들어오는 제목인가요?" art="title" sub={t.text} />
       <div className="cols">
         <div className="stack">
           <div className="card">

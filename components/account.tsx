@@ -3,6 +3,7 @@ import Link from 'next/link'
 import { useRouter } from 'next/navigation'
 import { useEffect, useState } from 'react'
 import { DEFAULT_RULES, total, validateRules, type Counts, type Rules } from '@/lib/core'
+import { Art } from './art'
 import { api, BLOGS, useApp } from './store'
 import { Dialog, Head } from './ui'
 
@@ -25,12 +26,12 @@ export function HistoryScreen() {
   const remove = (h: Row) => run(async () => { await api(`/api/history/${h.id}`, 'DELETE'); forget(h.id); setRows(x => x && x.filter(r => r.id !== h.id)); say('기록을 지웠어요') })
   return (
     <>
-      <Head title="점검 기록" sub="점검한 글과 고친 글을 다시 불러올 수 있어요." />
+      <Head title="기록" line="비춰 본 글을 모아 뒀어요" art="history" sub="점검한 글과 고친 글을 다시 불러올 수 있어요." />
       <div className="stack narrow">
         {!user ? <div className="card stack">{me.loaded && <p>로그인하면 점검한 글이 저장되고 휴대폰과 PC에서 다시 불러올 수 있어요.</p>}<LoginButtons /></div>
           : error ? <div className="card stack"><p>기록을 불러오지 못했어요. {error}</p><button className="btn sec" onClick={load}>다시 해 보기</button></div>
           : !rows ? <div className="card muted">불러오고 있어요.</div>
-          : !rows.length ? <div className="card stack"><p>아직 점검 기록이 없어요.</p><Link className="btn" href="/">점검하러 가기</Link></div>
+          : !rows.length ? <div className="card stack center"><Art name="empty" className="art mid-art" /><p>아직 점검 기록이 없어요.</p><Link className="btn" href="/">점검하러 가기</Link></div>
           : <div className="card">{rows.map(h => { const n = total(h.counts), was = total(h.first); return <div className="item" key={h.id}>
             <p className="small muted">{new Date(h.at).toLocaleString('ko-KR', { month: 'long', day: 'numeric', hour: 'numeric', minute: '2-digit' })}</p>
             <b>{h.titleHead}</b>
@@ -58,7 +59,7 @@ export function RulesScreen() {
   }
   return (
     <>
-      <Head title="내 점검 기준" sub="읽기 쉬움을 위한 기준이며 검색 엔진의 공식 기준이 아니에요." back={['/history', '점검 기록']} />
+      <Head title="내 점검 기준" line="나에게 맞게 맞춰 보세요" art="rules" sub="읽기 쉬움을 위한 기준이며 검색 엔진의 공식 기준이 아니에요." back={['/history', '점검 기록']} />
       <form className="card stack narrow" onSubmit={e => { e.preventDefault(); submit() }}>
         <div className="pair">{FIELDS.map(([k, label]) => <div className="field" key={k}><label htmlFor={k}>{label}</label><input id={k} className="input" type="number" inputMode="numeric" value={form[k]} onChange={e => setForm({ ...form, [k]: e.target.value })} /></div>)}</div>
         <div className="field"><label htmlFor="skip">반복 점검에서 뺄 말 (쉼표로 구분)</label><input id="skip" className="input" value={form.skip} onChange={e => setForm({ ...form, skip: e.target.value })} placeholder="예: 제품 이름" /></div>
@@ -76,7 +77,7 @@ export function MyScreen() {
   const wipe = async () => { try { await api('/api/history', 'DELETE'); forget(); say('기록을 모두 지웠어요') } catch (e) { say((e as Error).message) } setAsk(false) }
   return (
     <>
-      <Head title="내 정보" sub={me.user ? `${me.user.name} · ${NAMES[me.user.provider]} 로그인` : '로그인하지 않아도 점검할 수 있어요.'} />
+      <Head title="내 정보" line={me.user ? `${me.user.name}님, 반가워요` : '만나서 반가워요'} art="my" sub={me.user ? `${NAMES[me.user.provider]}로 로그인했어요.` : '로그인하지 않아도 점검할 수 있어요.'} />
       <div className="cols">
         <div className="stack">
           {!me.user && <div className="card stack"><h2 style={{ margin: 0 }}>로그인</h2><p>점검한 글과 내 기준을 휴대폰과 PC에서 함께 볼 수 있어요.</p><LoginButtons /></div>}
