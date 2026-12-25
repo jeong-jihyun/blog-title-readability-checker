@@ -1,6 +1,6 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { analyze, applyFixes, checkTitle, DEFAULT_RULES as R, findCut, findHard, findRepeats, head, len, splitSentences, validateInput, validateRules } from './core.ts'
+import { analyze, applyFixes, breakParagraph, checkTitle, DEFAULT_RULES as R, findCut, findHard, findRepeats, head, len, splitSentences, validateInput, validateRules } from './core.ts'
 import { HARD_WORDS } from './hard-words.ts'
 import { SAMPLE } from './sample.ts'
 
@@ -48,4 +48,14 @@ test('입력·기준 검증', () => {
 })
 test('2만 자도 1초 안에', () => {
   const t = performance.now(); analyze('제목', (SAMPLE.body + '\n').repeat(48).slice(0, 20000), [], R); assert.ok(performance.now() - t < 1000)
+})
+test('긴 문단은 글자를 바꾸지 않고 문장 끝에서만 나눔', () => {
+  const p = '주말마다 캠핑을 다니다 보니 무거운 의자가 늘 부담이었습니다. '.repeat(8).trim(), r = analyze('제목', p, [], R), n = applyFixes(p, r.fixes)
+  assert.equal(r.counts.paragraph, 1); assert.equal(n.replace(/\s/g, ''), p.replace(/\s/g, '')); assert.equal(analyze('제목', n, [], R).counts.paragraph, 0)
+  assert.ok(!breakParagraph('그는 “' + '정말 길게 이어지는 이야기를 했습니다. '.repeat(8) + '끝입니다.” 하고 말했습니다.', 5).includes('\n'))
+})
+test('문단과 문장을 함께 고쳐도 서로 깨지지 않음', () => {
+  const s = '이 의자는 접어서 가방에 넣고 다니기에는 정말 편리하지만 바닥이 고르지 않은 곳에서는 다리가 흔들려서 받침을 따로 챙겨야 합니다.', b = `첫 줄입니다.\n${`${s} `.repeat(4).trim()}\n끝 줄입니다.`
+  const r = analyze('제목', b, [], R), n = applyFixes(b, r.fixes), a = analyze('제목', n, [], R)
+  assert.match(n, /편리합니다\. 하지만 바닥/); assert.equal(a.counts.sentence, 0); assert.equal(a.counts.paragraph, 0); assert.ok(n.startsWith('첫 줄입니다.\n') && n.endsWith('\n끝 줄입니다.'))
 })

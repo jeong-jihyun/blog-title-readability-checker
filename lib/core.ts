@@ -60,6 +60,7 @@ export function checkTitle(title: string, keywords: string[], r: Rules): TitleRe
 }
 
 const jong = (c: string) => { const x = c.charCodeAt(0) - 0xac00; return x < 0 || x > 11171 ? -1 : x % 28 }
+const STEMS: Record<string, [string, string]> = { 하: ['합니다', '해요'], 되: ['됩니다', '돼요'], 없: ['없습니다', '없어요'], 않: ['않습니다', '않아요'] }
 export type Cut = { at: number; edited: string }
 /** 긴 문장을 나눌 자리. 말끝을 틀리지 않게 바꿀 수 있을 때만 고친 예(edited)를 만든다. */
 export function findCut(s: string): Cut | null {
@@ -73,14 +74,37 @@ export function findCut(s: string): Cut | null {
     const be = (c: string) => (tone === 'n' ? '입니다. ' : jong(c) > 0 ? '이에요. ' : '예요. ')
     let edited = ''
     if (tone && link && prev) {
+      const past = /[^있겠](습니다|어요)[.!?…"'”’)]*$/.test(s) && jong(s.replace(/(습니다|어요)[.!?…"'”’)]*$/, '').slice(-1)) === 20
+      const stem = STEMS[prev]
       if (word !== '인데' && jong(prev) === 20) edited = left + (tone === 'n' ? '습니다. ' : '어요. ') + link + ' ' + right
       else if (word === '지만' && prev === '이' && /[가-힣] ?.이$/.test(left) && !/[보쓰붙높줄놓섞끓먹죽속]이$/.test(left)) edited = left.slice(0, -1) + be(left.slice(-2, -1)) + link + ' ' + right
       else if (word === '인데') edited = left + be(prev) + link + ' ' + right
+      // 앞뒤 때가 어긋나지 않게 지난 일이 아닌 문장에서만 바꾼다
+      else if (!past && stem && (word === '지만' || (prev === '없' && word !== '는데')) && /[가-힣]$/.test(left.slice(0, -1).trimEnd())) edited = left.slice(0, -1) + stem[tone === 'n' ? 0 : 1] + '. ' + link + ' ' + right
     }
     found.push({ at: end, edited, d: Math.abs(len(left) - len(right)) - (edited ? 1000 : 0) })
   }
   const best = found.sort((a, b) => a.d - b.d)[0]
   return best ? { at: best.at, edited: best.edited } : null
+}
+
+/** 나눈 뒤에도 긴 문장이 남으면 더 나눈다. 바꿀 것이 없으면 그대로 돌려준다. */
+export function splitLong(text: string, limit: number, depth = 0): string {
+  if (len(text) <= limit || depth > 3) return text
+  const cut = findCut(text)?.edited
+  return cut ? splitSentences(cut).map(s => splitLong(s.text, limit, depth + 1)).join(' ') : text
+}
+const linesOf = (s: string) => Math.ceil(len(s) / LINE_CHARS)
+const open = (s: string) => ((s.match(/"/g) ?? []).length % 2) || (s.match(/[“‘「『(\[]/g) ?? []).length > (s.match(/[”’」』)\]]/g) ?? []).length
+/** 긴 문단을 문장 끝에서 나눈다. 글자는 바꾸지 않고, 따옴표나 괄호 안에서는 나누지 않는다. */
+export function breakParagraph(text: string, lines: number): string {
+  const out: string[] = []
+  let now = ''
+  for (const s of splitSentences(text)) {
+    const next = now ? `${now} ${s.text}` : s.text
+    if (now && linesOf(next) > lines && !open(now) && !/^(이?라고|하고|이?라는|라며|하며)(?=[\s가-힣])/.test(s.text)) { out.push(now); now = s.text } else now = next
+  }
+  return [...out, now].join('\n\n')
 }
 
 const JOSA = ['에서는', '으로는', '에서', '에게', '까지', '부터', '보다', '처럼', '이나', '으로', '은', '는', '이', '가', '을', '를', '의', '에', '도', '만', '로', '와', '과']
@@ -108,7 +132,7 @@ export const easeHard = (text: string) => text.replace(hardRe(), w => HARD.get(w
 export type LongSentence = Sentence & { length: number; paragraph: number; cut: Cut | null }
 export type LongParagraph = { no: number; text: string; lines: number }
 export type HardWord = { word: string; easy: string; at: number; paragraph: number }
-export type Fix = { at: number; end: number; from: string; to: string; kinds: Kind[] }
+export type Fix = { at: number; end: number; from: string; to: string; kinds: Kind[]; lines?: number }
 export type Result = {
   title: TitleResult; body: string; keywords: string[]; sentences: number; paragraphs: number; average: number; longest: number
   keywordCount: { word: string; count: number }[]
@@ -118,7 +142,7 @@ export function analyze(title: string, body: string, keywords: string[], r: Rule
   const paras: { text: string; at: number; end: number; no: number; lines: number }[] = []
   let base = 0
   for (const line of body.split('\n')) {
-    if (line.trim()) paras.push({ text: line.trim(), at: base, end: base + line.length, no: paras.length + 1, lines: Math.ceil(len(line.trim()) / LINE_CHARS) })
+    if (line.trim()) paras.push({ text: line.trim(), at: base, end: base + line.length, no: paras.length + 1, lines: linesOf(line.trim()) })
     base += line.length + 1
   }
   const paraOf = (at: number) => paras.find(p => at >= p.at && at <= p.end)?.no ?? 0
@@ -129,9 +153,12 @@ export function analyze(title: string, body: string, keywords: string[], r: Rule
   const hard = findHard(body).map(h => ({ ...h, paragraph: paraOf(h.at) }))
   const fixes: Fix[] = []
   for (const s of all) {
-    const split = longSentences.find(x => x.at === s.at)?.cut?.edited || ''
-    const to = easeHard(split || s.text)
+    const long = splitLong(s.text, r.sentence), split = long !== s.text, to = easeHard(long)
     if (to !== s.text) fixes.push({ at: s.at, end: s.end, from: s.text, to, kinds: [...(split ? ['sentence' as const] : []), ...(findHard(s.text).length ? ['hard' as const] : [])] })
+  }
+  for (const p of paras) if (p.lines > r.paragraph) {
+    const to = breakParagraph(p.text, r.paragraph)
+    if (to !== p.text && to.includes('\n')) fixes.push({ at: p.at, end: p.end, from: p.text, to, kinds: ['paragraph'], lines: r.paragraph })
   }
   const t = checkTitle(title, keywords, r)
   return {
@@ -144,9 +171,14 @@ export function analyze(title: string, body: string, keywords: string[], r: Rule
   }
 }
 
+const splitLines = (body: string) => { let at = 0; return body.split('\n').map(text => { const x = { text, at }; at += text.length + 1; return x }) }
 /** 고른 고친 예만 넣은 새 글. 원래 글은 바꾸지 않는다. */
 export const applyFixes = (body: string, fixes: Fix[]) =>
-  [...fixes].sort((a, b) => b.at - a.at).reduce((t, f) => t.slice(0, f.at) + f.to + t.slice(f.end), body)
+  splitLines(body).map(({ text, at }) => {
+    const inside = fixes.filter(f => f.at >= at && f.end <= at + text.length), para = inside.find(f => f.lines)
+    const next = inside.filter(f => !f.lines).sort((a, b) => b.at - a.at).reduce((t, f) => t.slice(0, f.at - at) + f.to + t.slice(f.end - at), text)
+    return para ? breakParagraph(next, para.lines!) : next
+  }).join('\n')
 
 export const parseKeywords = (s: string) => [...new Set(s.split(',').map(x => x.trim()).filter(Boolean))]
 export function validateInput(title: string, body: string, keywords: string[]): string[] {
