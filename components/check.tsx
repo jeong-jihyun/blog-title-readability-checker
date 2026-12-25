@@ -7,7 +7,7 @@ import { useApp } from './store'
 import { Badge, Head, ShareButton, Steps } from './ui'
 
 export function CheckScreen() {
-  const { input, setInput, result: r, check, checkUrl, clear, url, setUrl } = useApp()
+  const { input, setInput, result: r, check, checkUrl, clear, url, setUrl, me } = useApp()
   const [errors, setErrors] = useState<string[]>([]), [busy, setBusy] = useState(false), [urlErrors, setUrlErrors] = useState<string[]>([]), summary = useRef<HTMLDivElement>(null)
   const set = (k: keyof typeof input) => (e: React.ChangeEvent<HTMLInputElement | HTMLTextAreaElement>) => setInput({ ...input, [k]: e.target.value })
   const read = async () => { if (busy) return; setBusy(true); setErrors([]); setUrlErrors([]); const e = await checkUrl(url); setBusy(false); setUrlErrors(e); show(e) }
@@ -35,7 +35,7 @@ export function CheckScreen() {
           <div className="field"><label htmlFor="body">본문</label><textarea id="body" className="input" value={input.body} onChange={set('body')} placeholder="본문을 줄바꿈까지 그대로 붙여 넣어 주세요" /><div className="row between small muted"><span>100자부터 2만 자까지</span><span>{len(input.body.trim()).toLocaleString()}자</span></div></div>
           {errors.length > 0 && <div className="error" role="alert">{errors.map(e => <p key={e}>{e}</p>)}</div>}
           <button className="btn sec">붙여 넣은 글 점검하기</button>
-          <p className="small muted">작업 중인 글은 이 기기에만 보관해서 새로고침해도 남아 있어요. ‘모두 비우기’를 누르면 지워져요.</p>
+          <p className="small muted">{me.user ? '점검한 글은 내 점검 기록에 저장되고, 거기서 다시 불러올 수 있어요.' : '작업 중인 글은 이 기기에만 보관해서 새로고침해도 남아 있어요. 로그인하면 점검 기록에 저장돼요.'}</p>
         </form>
         </div>
         <div className="stack" ref={summary}>

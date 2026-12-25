@@ -1,7 +1,8 @@
 'use client'
 import Link from 'next/link'
+import { useRouter } from 'next/navigation'
 import { useEffect, useState } from 'react'
-import { DEFAULT_RULES, KIND_LABEL, KINDS, total, validateRules, type Counts, type Rules } from '@/lib/core'
+import { DEFAULT_RULES, total, validateRules, type Counts, type Rules } from '@/lib/core'
 import { api, BLOGS, useApp } from './store'
 import { Dialog, Head } from './ui'
 
@@ -13,22 +14,35 @@ function LoginButtons() {
   return <div className="stack">{['kakao', 'naver', 'google'].filter(p => me.providers.includes(p)).map(p => <a key={p} className={`btn ${p}`} href={`/api/auth/${p}`}>{NAMES[p]}로 로그인</a>)}</div>
 }
 
-type Row = { id: string; titleHead: string; first: Counts; counts: Counts; at: string }
+type Row = { id: string; titleHead: string; canOpen: boolean; fixed: boolean; first: Counts; counts: Counts; at: string }
 export function HistoryScreen() {
-  const { me } = useApp(), [rows, setRows] = useState<Row[] | null>(null), [error, setError] = useState(''), user = !!me.user
+  const { me, open, forget, unsaved, say } = useApp(), router = useRouter(), [rows, setRows] = useState<Row[] | null>(null), [error, setError] = useState(''), user = !!me.user
+  const [busy, setBusy] = useState(false), [ask, setAsk] = useState<{ kind: 'open' | 'delete'; row: Row } | null>(null)
   const load = () => { setError(''); api<Row[]>('/api/history').then(setRows).catch(e => setError(e.message)) }
   useEffect(() => { if (user) load() }, [user])
+  const run = async (f: () => Promise<void>) => { setAsk(null); setBusy(true); try { await f() } catch (e) { say(e instanceof TypeError ? '인터넷 연결을 확인해 주세요' : (e as Error).message) } setBusy(false) }
+  const bring = (h: Row) => run(async () => { const to = await open(h.id); say('글을 불러왔어요'); router.push(to) })
+  const remove = (h: Row) => run(async () => { await api(`/api/history/${h.id}`, 'DELETE'); forget(h.id); setRows(x => x && x.filter(r => r.id !== h.id)); say('기록을 지웠어요') })
   return (
     <>
-      <Head title="점검 기록" sub="본문은 남기지 않고 제목 앞 15자와 결과만 남겨요." />
+      <Head title="점검 기록" sub="점검한 글과 고친 글을 다시 불러올 수 있어요." />
       <div className="stack narrow">
-        {!user ? <div className="card stack">{me.loaded && <p>로그인하면 점검 결과가 저장되고 휴대폰과 PC에서 함께 볼 수 있어요.</p>}<LoginButtons /></div>
-          : error ? <div className="card stack"><p>기록을 불러오지 못했어요. {error}</p><button className="btn sec" onClick={load}>다시 불러오기</button></div>
+        {!user ? <div className="card stack">{me.loaded && <p>로그인하면 점검한 글이 저장되고 휴대폰과 PC에서 다시 불러올 수 있어요.</p>}<LoginButtons /></div>
+          : error ? <div className="card stack"><p>기록을 불러오지 못했어요. {error}</p><button className="btn sec" onClick={load}>다시 해 보기</button></div>
           : !rows ? <div className="card muted">불러오고 있어요.</div>
           : !rows.length ? <div className="card stack"><p>아직 점검 기록이 없어요.</p><Link className="btn" href="/">점검하러 가기</Link></div>
-          : <div className="card">{rows.map(h => { const n = total(h.counts); return <details className="item" key={h.id}><summary className="row between"><span><span className="small muted">{new Date(h.at).toLocaleString('ko-KR', { month: 'long', day: 'numeric', hour: 'numeric', minute: '2-digit' })}</span><br /><b>{h.titleHead}</b></span><span className={`tag ${n ? 'warn' : 'fine'}`}>{n ? `${n}곳 남음` : '고칠 곳 없음'}</span></summary><dl className="kv quote">{KINDS.map(k => <div key={k} style={{ display: 'contents' }}><dt>{KIND_LABEL[k]}</dt><dd>{h.first[k] === h.counts[k] ? h.counts[k] : `${h.first[k]} → ${h.counts[k]}`}</dd></div>)}</dl></details> })}</div>}
+          : <div className="card">{rows.map(h => { const n = total(h.counts), was = total(h.first); return <div className="item" key={h.id}>
+            <p className="small muted">{new Date(h.at).toLocaleString('ko-KR', { month: 'long', day: 'numeric', hour: 'numeric', minute: '2-digit' })}</p>
+            <b>{h.titleHead}</b>
+            <div className="row wrap mt"><span className={`tag ${n ? 'warn' : 'fine'}`}>{was === n ? (n ? `고칠 곳 ${n}군데` : '고칠 곳 없음') : `${was}군데 → ${n}군데`}</span>{h.fixed && <span className="tag fine">고친 글 있음</span>}</div>
+            {!h.canOpen && <p className="small muted mt">글을 저장하기 전의 기록이라 불러올 수 없어요.</p>}
+            <div className="row mt">{h.canOpen && <button className="btn sec sm" disabled={busy} aria-label={`${h.titleHead} 불러오기`} onClick={() => unsaved ? setAsk({ kind: 'open', row: h }) : void bring(h)}>불러오기</button>}<button className="btn sec sm danger" disabled={busy} aria-label={`${h.titleHead} 지우기`} onClick={() => setAsk({ kind: 'delete', row: h })}>지우기</button></div>
+          </div> })}</div>}
         <Link className="btn sec" href="/rules">내 점검 기준</Link>
       </div>
+      <Dialog open={!!ask} onClose={() => setAsk(null)}>{ask && (ask.kind === 'open'
+        ? <><h2>이 글을 불러올까요?</h2><p>점검하지 않은 글이 입력칸에 있어요. 불러오면 그 글은 사라져요.</p><button className="btn" onClick={() => bring(ask.row)}>불러오기</button></>
+        : <><h2>이 기록을 지울까요?</h2><p>저장된 글도 함께 지워지고 되돌릴 수 없어요.</p><button className="btn" onClick={() => remove(ask.row)}>지우기</button></>)}<button className="btn sec" onClick={() => setAsk(null)}>취소</button></Dialog>
     </>
   )
 }
@@ -57,15 +71,15 @@ export function RulesScreen() {
 
 const LOGIN: Record<string, string> = { ok: '로그인했어요', cancel: '로그인을 취소했어요', fail: '로그인하지 못했어요. 다시 해 주세요', notready: '이 로그인은 아직 준비하고 있어요' }
 export function MyScreen() {
-  const { me, blog, rules, changeRules, logout, say } = useApp(), [ask, setAsk] = useState(false)
+  const { me, blog, rules, changeRules, logout, forget, say } = useApp(), [ask, setAsk] = useState(false)
   useEffect(() => { const m = LOGIN[new URLSearchParams(location.search).get('login') ?? '']; if (m) { say(m); history.replaceState(null, '', '/my') } }, [say])
-  const wipe = async () => { try { await api('/api/history', 'DELETE'); say('기록을 모두 지웠어요') } catch (e) { say((e as Error).message) } setAsk(false) }
+  const wipe = async () => { try { await api('/api/history', 'DELETE'); forget(); say('기록을 모두 지웠어요') } catch (e) { say((e as Error).message) } setAsk(false) }
   return (
     <>
       <Head title="내 정보" sub={me.user ? `${me.user.name} · ${NAMES[me.user.provider]} 로그인` : '로그인하지 않아도 점검할 수 있어요.'} />
       <div className="cols">
         <div className="stack">
-          {!me.user && <div className="card stack"><h2 style={{ margin: 0 }}>로그인</h2><p>점검 결과와 내 기준을 휴대폰과 PC에서 함께 볼 수 있어요.</p><LoginButtons /></div>}
+          {!me.user && <div className="card stack"><h2 style={{ margin: 0 }}>로그인</h2><p>점검한 글과 내 기준을 휴대폰과 PC에서 함께 볼 수 있어요.</p><LoginButtons /></div>}
           <div className="card stack">
             <div className="field"><label htmlFor="blog">주로 쓰는 블로그</label><select id="blog" className="input" value={blog} onChange={e => void changeRules(rules, e.target.value)}>{BLOGS.map(b => <option key={b}>{b}</option>)}</select></div>
             <Link className="btn sec" href="/rules">내 점검 기준</Link>
@@ -73,10 +87,10 @@ export function MyScreen() {
           </div>
         </div>
         <div className="stack">
-          <div className="card"><h2>데이터 안내</h2><p className="item small">점검은 이 기기 안에서 하고, 붙여 넣은 글을 서버로 보내지 않아요. 주소를 넣으면 서버가 공개된 글을 읽어 전해 주기만 하고 저장하지 않아요.</p><p className="item small">작업 중인 글은 이 기기에만 보관해요. ‘모두 비우기’를 누르거나 로그아웃하면 지워지고, 7일 동안 쓰지 않아도 지워져요.</p><p className="item small">‘AI로 고치기’를 누를 때만 고칠 문장과 제목, 글 앞부분을 구글 Gemini로 보내요. 구글이 서비스 개선에 쓸 수 있고 사람이 볼 수도 있으니 개인정보가 있는 글에는 쓰지 마세요.</p><p className="item small">로그인하면 닉네임, 로그인 식별값, 점검 기준, 제목 앞 15자와 항목별 개수를 저장해요. 기록은 최근 100개까지 남아요.</p><p className="item small">공유 링크에는 항목별 개수만 담기고 30일 뒤 열리지 않아요.</p></div>
+          <div className="card"><h2>데이터 안내</h2><p className="item small">점검은 이 기기 안에서 해요. 로그인하지 않으면 붙여 넣은 글을 서버에 저장하지 않아요. 주소를 넣으면 서버가 공개된 글을 읽어 전해 주기만 하고 저장하지 않아요.</p><p className="item small">작업 중인 글은 이 기기에만 보관해요. ‘모두 비우기’를 누르거나 로그아웃하면 지워지고, 7일 동안 쓰지 않아도 지워져요.</p><p className="item small">‘AI로 고치기’를 누를 때만 고칠 문장과 제목, 글 앞부분을 구글 Gemini로 보내요. 구글이 서비스 개선에 쓸 수 있고 사람이 볼 수도 있으니 개인정보가 있는 글에는 쓰지 마세요.</p><p className="item small">로그인하면 닉네임, 로그인 식별값, 점검 기준과 점검한 글(제목, 핵심어, 본문, 고친 글), 항목별 개수를 서버에 저장해요. 최근 100개까지 남고, 점검 기록에서 하나씩 지울 수 있어요.</p><p className="item small">공유 링크에는 항목별 개수만 담기고 30일 뒤 열리지 않아요.</p></div>
         </div>
       </div>
-      <Dialog open={ask} onClose={() => setAsk(false)}><h2>기록을 모두 지울까요?</h2><p>지운 기록은 되돌릴 수 없어요.</p><button className="btn" onClick={wipe}>모두 지우기</button><button className="btn sec" onClick={() => setAsk(false)}>취소</button></Dialog>
+      <Dialog open={ask} onClose={() => setAsk(false)}><h2>기록을 모두 지울까요?</h2><p>저장된 글도 함께 지워지고 되돌릴 수 없어요.</p><button className="btn" onClick={wipe}>모두 지우기</button><button className="btn sec" onClick={() => setAsk(false)}>취소</button></Dialog>
     </>
   )
 }

@@ -10,6 +10,7 @@ create table if not exists users (id uuid primary key default gen_random_uuid(),
 create table if not exists sessions (token_hash text primary key, user_id uuid not null references users(id) on delete cascade, expires_at timestamptz not null);
 create table if not exists checks (id uuid primary key default gen_random_uuid(), user_id uuid not null references users(id) on delete cascade, title_head text not null, first_counts jsonb not null, counts jsonb not null, created_at timestamptz not null default now());
 create index if not exists checks_user on checks (user_id, created_at desc);
+alter table checks add column if not exists doc jsonb;
 create table if not exists shares (token text primary key, key_hash text not null, counts jsonb not null, created_at timestamptz not null default now(), expires_at timestamptz not null);
 `
 

@@ -1,7 +1,7 @@
 'use client'
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState } from 'react'
 import { BATCH, mergeFixes, pickTargets, toFix, toneOf } from '@/lib/ai'
-import { analyze, applyFixes, DEFAULT_RULES, head, parseKeywords, validateInput, validateRules, type Counts, type Fix, type Result, type Rules } from '@/lib/core'
+import { analyze, applyFixes, DEFAULT_RULES, parseKeywords, validateInput, validateRules, type Counts, type Fix, type Result, type Rules } from '@/lib/core'
 
 export const BLOGS = ['네이버 블로그', '티스토리', '워드프레스', '기타']
 type Me = { user: { name: string; provider: string } | null; providers: string[]; storage: boolean; ai: boolean; loaded: boolean }
@@ -43,6 +43,8 @@ function useStore() {
   const say = useCallback((m: string) => { setToast(m); clearTimeout(timer.current); timer.current = setTimeout(() => setToast(''), 2400) }, [])
 
   /** 새로고침하거나 로그인하고 돌아와도 이어서 할 수 있게, 작업 중인 글을 이 기기에만 둔다. 7일이 지나면 지운다. */
+  const keepId = (id: string) => { // 빈 글자는 '지운 기록이라 다시 남기지 않음'
+    recordId.current = id; const w = load<Work | null>(WORK, null); if (w) save(WORK, { ...w, recordId: id }) }
   const restore = () => {
     const w = load<Work | null>(WORK, null)
     if (!w || typeof w.at !== 'number' || Date.now() - w.at > 7 * 86400000) { drop(); return }
@@ -66,6 +68,12 @@ function useStore() {
       const mine = d.user?.rules
       if (mine && !validateRules(mine).length) { setRules(mine); save('tc_rules', { rules: mine, blog: d.user?.blog ?? BLOGS[0] }); const again = (x: Result | null) => x && analyze(x.title.text, x.body, x.keywords, mine); if (JSON.stringify(mine) !== JSON.stringify(local?.rules ?? DEFAULT_RULES)) { setResult(again); setAfter(again) } }
       if (d.user?.blog) setBlogState(d.user.blog)
+      // 로그인하기 전에 점검한 글도 기록에 남긴다
+      const w = load<Work | null>(WORK, null)
+      if (d.user && w?.from && w.recordId == null) {
+        const c = analyze(w.from.title, w.from.body, w.from.keywords, mine ?? local?.rules ?? DEFAULT_RULES).counts
+        api<{ id: string }>('/api/history', 'POST', { counts: c, doc: w.from }).then(async x => { keepId(x.id); if (w.done) await api(`/api/history/${x.id}`, 'PATCH', { counts: analyze(w.done.title, w.done.body, w.from!.keywords, mine ?? local?.rules ?? DEFAULT_RULES).counts, draft: w.done }) }).catch(() => { /* 다음에 열 때 다시 해 본다 */ })
+      }
     }).catch(() => setMe(m => ({ ...m, loaded: true })))
   }, [])
 
@@ -84,7 +92,7 @@ function useStore() {
     if (errors.length) return errors
     const r = analyze(title, from.body, keywords, rules)
     setResult(r); setFirst(r.counts); resetFix(); setApplied(0); base.current = 0; setDraft(null); setAfter(null); recordId.current = null
-    if (me.user) void record('/api/history', 'POST', { titleHead: head(title, 15), counts: r.counts }).then(x => { recordId.current = x?.id ?? null; const w = load<Work | null>(WORK, null); if (w && x) save(WORK, { ...w, recordId: x.id }) })
+    if (me.user) void record('/api/history', 'POST', { counts: r.counts, doc: { title, keywords, body: from.body } }).then(x => { if (x) keepId(x.id) })
     say('점검을 마쳤어요')
     return []
   }
@@ -101,7 +109,7 @@ function useStore() {
     const errors = validateInput(d.title, d.body, result!.keywords); if (errors.length) return errors
     const r = analyze(d.title.trim(), d.body, result!.keywords, rules)
     setDraft(d); setAfter(r)
-    if (me.user && recordId.current) void record(`/api/history/${recordId.current}`, 'PATCH', { counts: r.counts })
+    if (me.user && recordId.current) void record(`/api/history/${recordId.current}`, 'PATCH', { counts: r.counts, draft: d })
     return []
   }
   const fixes = useMemo(() => mergeFixes(result?.fixes ?? [], ai.fixes), [result, ai.fixes])
@@ -123,6 +131,18 @@ function useStore() {
     show(true)
   }
   /** 고친 글을 바탕으로 남은 곳을 이어서 고친다. 비교는 처음 글과 한다. */
+  /** 기록에 남긴 글을 불러온다. 고친 글이 있으면 그대로 이어서 볼 수 있다. */
+  const open = async (id: string): Promise<'/' | '/recheck'> => {
+    const d = await api<{ title: string; keywords: string[]; body: string; newTitle?: string; newBody?: string }>(`/api/history/${id}`), r = analyze(d.title, d.body, d.keywords, rules)
+    setInput({ title: d.title, keywords: d.keywords.join(', '), body: d.body }); setUrl(''); resetFix(); setCandidates([]); setApplied(0); base.current = 0
+    setResult(r); setFirst(r.counts); recordId.current = id
+    const fixed = d.newTitle && d.newBody ? { title: d.newTitle, body: d.newBody } : null
+    setDraft(fixed); setAfter(fixed && analyze(fixed.title, fixed.body, d.keywords, rules))
+    return fixed ? '/recheck' : '/'
+  }
+  const forget = (id?: string) => { if (!id || recordId.current === id) keepId('') }
+  /** 아직 점검하지 않은 글이 칸에 남아 있는지 */
+  const unsaved = !!input.body.trim() && input.body !== result?.body
   const goOn = () => { if (!after) return; base.current = applied; setResult(after); resetFix(); setDraft(null); setAfter(null) }
   const applyPicked = () => {
     const picked = fixes.filter((_, i) => !off.has(i)), errors = recheck({ title: newTitle || result!.title.text, body: applyFixes(result!.body, picked) })
@@ -139,7 +159,7 @@ function useStore() {
   const logout = async () => { try { await api('/api/logout', 'POST'); setMe(m => ({ ...m, user: null })); clear(); recordId.current = null; say('로그아웃했어요') } catch (e) { say((e as Error).message) } }
   const copy = async (text: string, done: string) => { try { await navigator.clipboard.writeText(text); say(done) } catch { say('복사하지 못했어요. 글자를 길게 눌러 복사해 주세요') } }
 
-  return { ready, url, setUrl, input, setInput, result, off, setOff, draft, setDraft, after, applied, first, fixes, ai, aiFix, goOn, newTitle, setNewTitle, candidates, setCandidates, rules, changeRules, blog, me, toast, say, check, checkUrl, recheck, applyPicked, clear, logout, copy }
+  return { ready, url, setUrl, input, setInput, result, off, setOff, draft, setDraft, after, applied, first, fixes, ai, aiFix, goOn, open, forget, unsaved, newTitle, setNewTitle, candidates, setCandidates, rules, changeRules, blog, me, toast, say, check, checkUrl, recheck, applyPicked, clear, logout, copy }
 }
 type Store = ReturnType<typeof useStore>
 const Ctx = createContext<Store | null>(null)
