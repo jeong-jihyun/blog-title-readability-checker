@@ -27,6 +27,7 @@ function useStore() {
   const [rules, setRules] = useState<Rules>(DEFAULT_RULES)
   const [blog, setBlogState] = useState(BLOGS[0])
   const [me, setMe] = useState<Me>({ user: null, providers: [], storage: false, loaded: false })
+  const [applied, setApplied] = useState(0) // 새 글에 넣은 고친 예 개수
   const [toast, setToast] = useState('')
   const recordId = useRef<string | null>(null), timer = useRef<ReturnType<typeof setTimeout>>(undefined)
 
@@ -52,7 +53,7 @@ function useStore() {
     const title = from.title.trim(), keywords = parseKeywords(from.keywords), errors = validateInput(title, from.body, keywords)
     if (errors.length) return errors
     const r = analyze(title, from.body, keywords, rules)
-    setResult(r); setOff(new Set()); setDraft(null); setAfter(null); recordId.current = null
+    setResult(r); setOff(new Set()); setApplied(0); setDraft(null); setAfter(null); recordId.current = null
     if (me.user) void record('/api/history', 'POST', { titleHead: head(title, 15), counts: r.counts }).then(x => { recordId.current = x?.id ?? null })
     say('점검을 마쳤어요')
     return []
@@ -73,7 +74,11 @@ function useStore() {
     if (me.user && recordId.current) void record(`/api/history/${recordId.current}`, 'PATCH', { counts: r.counts })
     return []
   }
-  const applyPicked = () => recheck({ title: result!.title.text, body: applyFixes(result!.body, result!.fixes.filter((_, i) => !off.has(i))) })
+  const applyPicked = () => {
+    const picked = result!.fixes.filter((_, i) => !off.has(i)), errors = recheck({ title: result!.title.text, body: applyFixes(result!.body, picked) })
+    if (!errors.length) setApplied(picked.length)
+    return errors
+  }
 
   const changeRules = async (r: Rules, b = blog) => {
     setRules(r); setBlogState(b); save('tc_rules', { rules: r, blog: b })
@@ -85,7 +90,7 @@ function useStore() {
   const logout = async () => { try { await api('/api/logout', 'POST'); setMe(m => ({ ...m, user: null })); recordId.current = null; say('로그아웃했어요') } catch (e) { say((e as Error).message) } }
   const copy = async (text: string, done: string) => { try { await navigator.clipboard.writeText(text); say(done) } catch { say('복사하지 못했어요. 글자를 길게 눌러 복사해 주세요') } }
 
-  return { input, setInput, result, off, setOff, draft, setDraft, after, candidates, setCandidates, rules, changeRules, blog, me, toast, say, check, checkUrl, recheck, applyPicked, clear, stash, logout, copy }
+  return { input, setInput, result, off, setOff, draft, setDraft, after, applied, candidates, setCandidates, rules, changeRules, blog, me, toast, say, check, checkUrl, recheck, applyPicked, clear, stash, logout, copy }
 }
 type Store = ReturnType<typeof useStore>
 const Ctx = createContext<Store | null>(null)

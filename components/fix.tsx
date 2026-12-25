@@ -24,19 +24,21 @@ export function FixScreen() {
   )
 }
 export function RecheckScreen() {
-  const { result: r, draft, setDraft, after: a, off, rules, recheck, copy, say } = useApp(), [errors, setErrors] = useState<string[]>([])
+  const { result: r, draft, setDraft, after: a, applied, off, rules, recheck, copy, say } = useApp(), [errors, setErrors] = useState<string[]>([])
   if (!r) return <><Head title="다시 점검" sub="고친 뒤 무엇이 줄었는지 비교해요." /><NeedCheck /></>
   if (!draft || !a) return <><Head title="다시 점검" sub="고친 뒤 무엇이 줄었는지 비교해요." back={['/fix', '고친 예']} /><div className="card stack narrow"><p>새 글을 만들면 처음 글과 비교해 드려요.</p>{r.fixes.length > 0 && <Link className="btn" href="/fix">고친 예 고르기</Link>}<button className={`btn ${r.fixes.length ? 'sec' : ''}`} onClick={() => recheck({ title: r.title.text, body: r.body })}>직접 고쳐서 비교하기</button></div></>
+  const same = draft.body === a.body && draft.title.trim() === a.title.text
   const max = Math.max(1, ...KINDS.flatMap(k => [r.counts[k], a.counts[k]])), done = r.fixes.filter((f, i) => (!f.lines || !off.has(i)) && !a.body.includes(f.from))
   return (
     <>
-      <Head title="다시 점검" sub="고친 예는 이미 새 본문에 들어가 있어요. 남은 곳을 고친 뒤 다시 점검해 보세요." back={['/fix', '고친 예']} />
+      <Head title="다시 점검" sub="고친 뒤 무엇이 줄었는지 비교해요." back={['/fix', '고친 예']} />
       <div className="cols">
-        <form className="card stack" onSubmit={e => { e.preventDefault(); if (draft.body === a.body && draft.title.trim() === a.title.text) { setErrors([]); say('글이 그대로예요. 새 제목이나 본문을 고친 뒤 눌러 주세요'); return } const x = recheck(draft); setErrors(x); if (!x.length) say('다시 점검했어요') }}>
+        <form className="card stack" onSubmit={e => { e.preventDefault(); const x = recheck(draft); setErrors(x); if (!x.length) say('다시 점검했어요') }}>
+          {applied > 0 && <p className="info" role="status">고친 {applied}개를 아래 새 본문에 넣고 점검까지 마쳤어요. 고칠 곳이 {total(r.counts)}군데에서 {total(a.counts)}군데가 됐어요.</p>}
           <div className="field"><label htmlFor="new-title">새 제목</label><input id="new-title" className="input" value={draft.title} onChange={e => setDraft({ ...draft, title: e.target.value })} /></div>
           <div className="field"><label htmlFor="new-body">새 본문</label><textarea id="new-body" className="input" value={draft.body} onChange={e => setDraft({ ...draft, body: e.target.value })} /></div>
           {errors.length > 0 && <div className="error" role="alert">{errors.map(e => <p key={e}>{e}</p>)}</div>}
-          <button className="btn">다시 점검하기</button><button type="button" className="btn sec" onClick={() => copy(`${draft.title}\n\n${draft.body}`, '새 글을 복사했어요')}>새 글 복사</button>
+          <button className="btn" disabled={same}>{same ? '지금 글은 점검을 마쳤어요' : '고친 글 다시 점검하기'}</button>{same && <p className="small muted">새 제목이나 새 본문을 더 고치면 다시 점검할 수 있어요.</p>}<button type="button" className="btn sec" onClick={() => copy(`${draft.title}\n\n${draft.body}`, '새 글을 복사했어요')}>새 글 복사</button>
         </form>
         <div className="stack">
           <div className="hero"><p>고칠 곳</p><strong>{total(r.counts)}군데 → {total(a.counts)}군데</strong><p className="small">옅은 하늘색 막대가 처음, 초록·파랑 막대가 지금이에요.</p></div>
