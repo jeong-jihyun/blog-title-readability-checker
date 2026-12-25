@@ -9,7 +9,6 @@ export function Head({ title, sub, back }: { title: string; sub: React.ReactNode
 }
 export const NeedCheck = () => <div className="card stack narrow"><p>아직 점검한 글이 없어요.</p><Link className="btn" href="/">점검하러 가기</Link></div>
 export const Badge = ({ kind, n }: { kind: keyof Counts; n: number }) => <span className={`tag ${n ? kind : 'fine'}`}>{n ? `${n}군데` : '없음'}</span>
-export const Ad = () => useApp().pro ? null : <div className="ad">광고 자리 (무료 요금제)</div>
 
 export function Dialog({ open, onClose, children }: { open: boolean; onClose: () => void; children: React.ReactNode }) {
   const ref = useRef<HTMLDialogElement>(null)

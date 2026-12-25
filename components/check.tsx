@@ -4,7 +4,7 @@ import { useRef, useState } from 'react'
 import { KIND_LABEL, KINDS, len, total } from '@/lib/core'
 import { SAMPLE } from '@/lib/sample'
 import { useApp } from './store'
-import { Ad, Badge, Head, ShareButton } from './ui'
+import { Badge, Head, ShareButton } from './ui'
 
 export function CheckScreen() {
   const { input, setInput, result: r, left, pro, check, clear } = useApp()
@@ -36,7 +36,6 @@ export function CheckScreen() {
             {r.fixes.length > 0 && <Link className="btn" href="/fix">고친 예 보기 ({r.fixes.length}개)</Link>}
             <ShareButton />
           </>}
-          <Ad />
         </div>
       </div>
     </>

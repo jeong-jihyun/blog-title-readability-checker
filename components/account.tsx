@@ -67,14 +67,14 @@ export function MyScreen() {
         <div className="stack">
           {!me.user && <div className="card stack"><h2 style={{ margin: 0 }}>로그인</h2><p>점검 결과와 내 기준을 휴대폰과 PC에서 함께 볼 수 있어요.</p><LoginButtons /></div>}
           <div className="card stack">
-            <dl className="kv"><dt>요금제</dt><dd>{pro ? '구독 체험' : '무료 · 광고 있음'}</dd><dt>오늘 남은 점검</dt><dd>{pro ? '제한 없음' : `${left} / ${FREE_PER_DAY}회`}</dd></dl>
+            <dl className="kv"><dt>요금제</dt><dd>{pro ? '구독 체험' : '무료'}</dd><dt>오늘 남은 점검</dt><dd>{pro ? '제한 없음' : `${left} / ${FREE_PER_DAY}회`}</dd></dl>
             <div className="field"><label htmlFor="blog">주로 쓰는 블로그</label><select id="blog" className="input" value={blog} onChange={e => void changeRules(rules, e.target.value)}>{BLOGS.map(b => <option key={b}>{b}</option>)}</select></div>
             <Link className="btn sec" href="/rules">내 점검 기준</Link>
             {me.user && <><button className="btn sec" onClick={logout}>로그아웃</button><button className="btn sec danger" onClick={() => setAsk(true)}>기록 모두 지우기</button></>}
           </div>
         </div>
         <div className="stack">
-          <div className="card stack"><h2 style={{ margin: 0 }}>요금제</h2><div><div className="item"><b>무료</b><p className="small muted">하루 {FREE_PER_DAY}회 점검, 화면 아래 광고</p></div><div className="item"><b>구독</b><p className="small muted">점검 횟수 제한 없음, 광고 없음 · 가격 미정</p></div></div><button className={`btn ${pro ? 'sec' : ''}`} onClick={() => { setPro(!pro); say(pro ? '무료 화면으로 돌아왔어요' : '구독 화면을 체험해요. 결제는 없어요') }}>{pro ? '무료 화면으로 보기' : '구독 체험하기'}</button><p className="small muted">아직 실제 결제는 없어요. 이 기기에서만 구독 화면을 미리 볼 수 있어요.</p></div>
+          <div className="card stack"><h2 style={{ margin: 0 }}>요금제</h2><div><div className="item"><b>무료</b><p className="small muted">하루 {FREE_PER_DAY}회 점검</p></div><div className="item"><b>구독</b><p className="small muted">점검 횟수 제한 없음 · 가격 미정</p></div></div><button className={`btn ${pro ? 'sec' : ''}`} onClick={() => { setPro(!pro); say(pro ? '무료 화면으로 돌아왔어요' : '구독 화면을 체험해요. 결제는 없어요') }}>{pro ? '무료 화면으로 보기' : '구독 체험하기'}</button><p className="small muted">아직 실제 결제는 없어요. 이 기기에서만 구독 화면을 미리 볼 수 있어요.</p></div>
           <div className="card"><h2>데이터 안내</h2><p className="item small">제목과 본문은 이 기기 안에서만 점검하고 서버로 보내지 않아요. 로그인하러 다녀오는 동안만 이 탭에 잠깐 두었다가 지워요.</p><p className="item small">로그인하면 닉네임, 로그인 식별값, 점검 기준, 제목 앞 15자와 항목별 개수를 저장해요. 기록은 최근 100개까지 남아요.</p><p className="item small">공유 링크에는 항목별 개수만 담기고 30일 뒤 열리지 않아요.</p></div>
         </div>
       </div>
