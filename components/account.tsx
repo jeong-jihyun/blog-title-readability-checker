@@ -75,7 +75,7 @@ export function MyScreen() {
         </div>
         <div className="stack">
           <div className="card stack"><h2 style={{ margin: 0 }}>요금제</h2><div><div className="item"><b>무료</b><p className="small muted">하루 {FREE_PER_DAY}회 점검</p></div><div className="item"><b>구독</b><p className="small muted">점검 횟수 제한 없음 · 가격 미정</p></div></div><button className={`btn ${pro ? 'sec' : ''}`} onClick={() => { setPro(!pro); say(pro ? '무료 화면으로 돌아왔어요' : '구독 화면을 체험해요. 결제는 없어요') }}>{pro ? '무료 화면으로 보기' : '구독 체험하기'}</button><p className="small muted">아직 실제 결제는 없어요. 이 기기에서만 구독 화면을 미리 볼 수 있어요.</p></div>
-          <div className="card"><h2>데이터 안내</h2><p className="item small">제목과 본문은 이 기기 안에서만 점검하고 서버로 보내지 않아요. 로그인하러 다녀오는 동안만 이 탭에 잠깐 두었다가 지워요.</p><p className="item small">로그인하면 닉네임, 로그인 식별값, 점검 기준, 제목 앞 15자와 항목별 개수를 저장해요. 기록은 최근 100개까지 남아요.</p><p className="item small">공유 링크에는 항목별 개수만 담기고 30일 뒤 열리지 않아요.</p></div>
+          <div className="card"><h2>데이터 안내</h2><p className="item small">붙여 넣은 글은 이 기기 안에서만 점검하고 서버로 보내지 않아요. 주소를 넣으면 서버가 공개된 글을 읽어 전해 주기만 하고 저장하지 않아요. 로그인하러 다녀오는 동안만 이 탭에 잠깐 두었다가 지워요.</p><p className="item small">로그인하면 닉네임, 로그인 식별값, 점검 기준, 제목 앞 15자와 항목별 개수를 저장해요. 기록은 최근 100개까지 남아요.</p><p className="item small">공유 링크에는 항목별 개수만 담기고 30일 뒤 열리지 않아요.</p></div>
         </div>
       </div>
       <Dialog open={ask} onClose={() => setAsk(false)}><h2>기록을 모두 지울까요?</h2><p>지운 기록은 되돌릴 수 없어요.</p><button className="btn" onClick={wipe}>모두 지우기</button><button className="btn sec" onClick={() => setAsk(false)}>취소</button></Dialog>

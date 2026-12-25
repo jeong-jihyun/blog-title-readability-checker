@@ -3,7 +3,7 @@ import { createContext, useCallback, useContext, useEffect, useMemo, useRef, use
 import { analyze, applyFixes, DEFAULT_RULES, head, parseKeywords, validateInput, validateRules, type Counts, type Result, type Rules } from '@/lib/core'
 
 export const FREE_PER_DAY = 3
-export const BLOGS = ['네이버 블로그', '티스토리', '기타']
+export const BLOGS = ['네이버 블로그', '티스토리', '워드프레스', '기타']
 type Me = { user: { name: string; provider: string } | null; providers: string[]; storage: boolean; loaded: boolean }
 type Input = { title: string; keywords: string; body: string }
 type Draft = { title: string; body: string }
@@ -53,17 +53,26 @@ function useStore() {
   const left = Math.max(0, FREE_PER_DAY - used)
   const record = (path: string, method: string, body: unknown) => api<{ id: string }>(path, method, body).catch(() => { say('점검은 마쳤지만 기록은 저장하지 못했어요'); return null })
 
-  const check = (): string[] => {
-    const title = input.title.trim(), keywords = parseKeywords(input.keywords), errors = validateInput(title, input.body, keywords)
+  const check = (from: Input = input): string[] => {
+    const title = from.title.trim(), keywords = parseKeywords(from.keywords), errors = validateInput(title, from.body, keywords)
     const saved = load('tc_used', { day: '', n: 0 }), n = saved.day === today() ? saved.n : 0
     if (!errors.length && !pro && n >= FREE_PER_DAY) { setUsed(n); errors.push('오늘 무료 점검을 다 썼어요. 내일 다시 쓸 수 있어요') }
     if (errors.length) return errors
-    const r = analyze(title, input.body, keywords, rules)
+    const r = analyze(title, from.body, keywords, rules)
     setResult(r); setOff(new Set()); setDraft(null); setAfter(null); recordId.current = null
     if (!pro) { setUsed(n + 1); save('tc_used', { day: today(), n: n + 1 }) }
     if (me.user) void record('/api/history', 'POST', { titleHead: head(title, 15), counts: r.counts }).then(x => { recordId.current = x?.id ?? null })
     say('점검을 마쳤어요')
     return []
+  }
+  /** 주소의 글을 읽어 칸을 채우고 바로 점검한다. */
+  const checkUrl = async (url: string): Promise<string[]> => {
+    try {
+      const p = await api<{ title: string; body: string; source: string }>('/api/post', 'POST', { url }), next = { title: p.title, body: p.body, keywords: input.keywords }
+      setInput(next); setResult(null); setDraft(null); setAfter(null)
+      if (BLOGS.includes(p.source)) setBlogState(p.source)
+      return check(next)
+    } catch (e) { return [e instanceof TypeError ? '인터넷 연결을 확인해 주세요' : (e as Error).message] }
   }
   const recheck = (d: Draft): string[] => {
     const errors = validateInput(d.title, d.body, result!.keywords); if (errors.length) return errors
@@ -85,7 +94,7 @@ function useStore() {
   const setPro = (v: boolean) => { setProState(v); save('tc_pro', v) }
   const copy = async (text: string, done: string) => { try { await navigator.clipboard.writeText(text); say(done) } catch { say('복사하지 못했어요. 글자를 길게 눌러 복사해 주세요') } }
 
-  return { input, setInput, result, off, setOff, draft, setDraft, after, candidates, setCandidates, rules, changeRules, blog, me, left, pro, setPro, toast, say, check, recheck, applyPicked, clear, stash, logout, copy }
+  return { input, setInput, result, off, setOff, draft, setDraft, after, candidates, setCandidates, rules, changeRules, blog, me, left, pro, setPro, toast, say, check, checkUrl, recheck, applyPicked, clear, stash, logout, copy }
 }
 type Store = ReturnType<typeof useStore>
 const Ctx = createContext<Store | null>(null)
