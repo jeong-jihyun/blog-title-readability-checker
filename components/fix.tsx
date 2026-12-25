@@ -13,7 +13,7 @@ function AiCard() {
   return (
     <div className="card stack">
       <h2 style={{ margin: 0 }}>AI로 고치기</h2>
-      <p>긴 문장을 나누고 많이 쓴 말을 줄이고, 말투를 맞춰요. 고칠 곳: {jobs}</p>
+      <p>긴 문장을 나누고 ‘정말’처럼 자주 쓴 말을 줄여요. 이름과 전문 용어는 바꾸지 않아요. 고칠 곳: {jobs}</p>
       {ai.titles.length > 0 && <fieldset className="choices"><legend>새 제목 고르기</legend>{[...ai.titles, ''].map(t => <label className="pick" key={t}><input type="radio" name="new-title" checked={newTitle === t} onChange={() => setNewTitle(t)} /><div>{t || r.title.text}<p className="small muted">{t ? `${len(t)}자 · 새 제목` : `${r.title.length}자 · 지금 제목 그대로`}</p></div></label>)}</fieldset>}
       {ai.note && <p className="info" role="status">{ai.note} 아래에서 읽어 보고 뺄 것은 체크를 풀어 주세요.</p>}
       {ai.error && <div className="error" role="alert"><p>{ai.error}</p>{made && <p>여기까지 고친 것은 그대로 쓸 수 있어요.</p>}</div>}

@@ -110,21 +110,34 @@ export function breakParagraph(text: string, lines: number): string {
 const JOSA = ['에서는', '으로는', '에서', '에게', '까지', '부터', '보다', '처럼', '이나', '으로', '은', '는', '이', '가', '을', '를', '의', '에', '도', '만', '로', '와', '과']
 const STOP = new Set('그리고 하지만 그래서 그런데 그러나 있는 없는 하는 되는 있고 없고 하고 것은 것이 것을 때문에 위해 대한 통해 함께 이번 우리 저는 제가 같은 많은 모든 어떤 이런 그런 경우 정도 다른 다시 바로'.split(' '))
 export type Repeat = { word: string; count: number }
-/** 같은 말을 몇 번까지 괜찮다고 볼지. 짧은 글은 세 번, 낱말 150개마다 한 번씩 늘린다. */
-export const repeatLimit = (text: string) => 3 + Math.floor((text.match(/[가-힣]{2,}/g) ?? []).length / 150)
-/** 조사를 떼고 글 길이에 비해 많이 나온 말을 찾는다. 핵심어와 제목에 있는 말은 글의 주제라서 뺀다. */
-export function findRepeats(text: string, keywords: string[], skip: string[], title = ''): Repeat[] {
-  const limit = repeatLimit(text)
-  const tokens = (text.match(/[가-힣]{2,}/g) ?? []).filter(w => !STOP.has(w) && !/(니다|어요|아요|해요|세요|네요|예요|에요)$/.test(w))
-  const variants = (w: string) => [w, ...JOSA.filter(j => w.endsWith(j) && w.length - j.length >= 2).map(j => w.slice(0, -j.length))]
-  const seen = new Map<string, number>(), group = new Map<string, number>()
+/** 빼거나 바꿔도 뜻이 그대로인 말. 이름이나 주제어는 여러 번 나오는 것이 당연해서 이 말들만 고칠 곳으로 센다. */
+const SOFT = new Set('정말 정말로 진짜 진짜로 매우 아주 너무 너무나 무척 굉장히 상당히 대단히 엄청 엄청나게 몹시 훨씬 사실 사실상 그냥 조금 약간 다소 특히 특별히 결국 마침내 역시 물론 과연 항상 언제나 계속 계속해서 자주 문득 갑자기 점점 점차 천천히 그저 단지 오직 오로지 또한 그리고 그런데 하지만 그러나 그래서 따라서 아마 아마도 어쩌면 마치 거의 완전히 전혀 모두 모든 가장 더욱 더욱더 매번 이렇게 그렇게 이런 그런 어떤 느낌 모습 생각 부분 정도 경우 무언가 어딘가 조용히 고요히 깊이 오래 다시'.split(' '))
+const words = (text: string) => text.match(/[가-힣]{2,}/g) ?? []
+const variants = (w: string) => [w, ...JOSA.filter(j => w.endsWith(j) && w.length - j.length >= 2).map(j => w.slice(0, -j.length))]
+/** 같은 말을 몇 번까지 괜찮다고 볼지. 짧은 글은 세 번, 낱말 250개마다 한 번씩 늘린다. */
+export const repeatLimit = (text: string) => 3 + Math.floor(words(text).length / 250)
+/** 조사를 떼고 낱말을 센다. */
+function countWords(text: string): Repeat[] {
+  const tokens = words(text).filter(w => !/(니다|어요|아요|해요|세요|네요|예요|에요)$/.test(w)), seen = new Map<string, number>(), group = new Map<string, number>()
   for (const w of tokens) for (const v of variants(w)) seen.set(v, (seen.get(v) ?? 0) + 1)
   for (const w of tokens) {
-    const base = variants(w).sort((a, b) => seen.get(b)! - seen.get(a)! || b.length - a.length)[0]
+    const all = variants(w), base = all.find(v => SOFT.has(v)) ?? all.sort((a, b) => seen.get(b)! - seen.get(a)! || b.length - a.length)[0]
     group.set(base, (group.get(base) ?? 0) + 1)
   }
-  const except = new Set([...keywords, ...keywords.flatMap(k => k.split(/\s+/)), ...skip, ...(title.match(/[가-힣]{2,}/g) ?? []).flatMap(variants)])
-  return [...group].filter(([w, n]) => n > limit && !except.has(w) && !STOP.has(w)).map(([word, count]) => ({ word, count })).sort((a, b) => b.count - a.count)
+  return [...group].map(([word, count]) => ({ word, count })).sort((a, b) => b.count - a.count)
+}
+export function findRepeats(text: string, keywords: string[], skip: string[]): Repeat[] {
+  const limit = repeatLimit(text), except = new Set([...keywords, ...keywords.flatMap(k => k.split(/\s+/)), ...skip])
+  return countWords(text).filter(x => SOFT.has(x.word) && x.count > limit && !except.has(x.word))
+}
+const VERBISH = /(하|되|있|없|같|않|싶)[가-힣]{0,2}$|..[한할된될면고며던게듯려지]$|(에서|아서|어서|해서|도록|처럼|으로|라는|다는)$/
+/** 이름·책 제목·용어처럼 글의 주제가 되는 말. 고칠 곳으로 세지 않고, AI가 바꾸지 못하게 지킨다. */
+export function findTopics(text: string, title: string, keywords: string[], min = 3): Repeat[] {
+  const fine = (w: string) => !SOFT.has(w) && !STOP.has(w) && !VERBISH.test(w)
+  // 제목과 핵심어에 있는 말은 본문에 한 번만 나와도 지킨다
+  const named = [...words(title), ...keywords.flatMap(k => k.split(/\s+/))].flatMap(w => variants(w).filter(v => text.includes(v)).slice(0, 1)).filter(fine)
+  const out = countWords(text).filter(x => x.count >= min && fine(x.word)), had = new Set(out.map(x => x.word))
+  return [...out, ...[...new Set(named)].filter(w => !had.has(w)).map(word => ({ word, count: text.split(word).length - 1 }))]
 }
 
 const HARD = new Map(HARD_WORDS)
@@ -152,7 +165,7 @@ export function analyze(title: string, body: string, keywords: string[], r: Rule
   const all = splitSentences(body).map(s => ({ ...s, length: len(s.text) }))
   const longSentences = all.filter(s => s.length > r.sentence).map(s => ({ ...s, paragraph: paraOf(s.at), cut: findCut(s.text) }))
   const longParagraphs = paras.filter(p => p.lines > r.paragraph).map(({ no, text, lines }) => ({ no, text, lines }))
-  const repeats = findRepeats(body, keywords, r.skip, title)
+  const repeats = findRepeats(body, keywords, r.skip)
   const hard = findHard(body).map(h => ({ ...h, paragraph: paraOf(h.at) }))
   const fixes: Fix[] = []
   for (const s of all) {

@@ -1,6 +1,6 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { analyze, applyFixes, breakParagraph, checkTitle, DEFAULT_RULES as R, findCut, findHard, findRepeats, head, len, splitSentences, validateInput, validateRules } from './core.ts'
+import { analyze, applyFixes, breakParagraph, checkTitle, DEFAULT_RULES as R, findCut, findHard, findRepeats, findTopics, head, len, splitSentences, validateInput, validateRules } from './core.ts'
 import { HARD_WORDS } from './hard-words.ts'
 import { SAMPLE } from './sample.ts'
 
@@ -19,11 +19,13 @@ test('제목: 길이 경계와 핵심어 위치', () => {
   assert.equal(checkTitle('한 달 동안 직접 써 본 캠핑 의자', ['캠핑 의자'], R).keywords[0].position, '끝쪽')
   assert.equal(checkTitle('다른 제목', ['캠핑 의자'], R).keywords[0].position, '없음')
 })
-test('반복: 조사를 떼고 세며, 세 번까지는 넘어감', () => {
-  assert.deepEqual(findRepeats('의자를 샀다 의자의 의자는 의자와 의자', [], []), [{ word: '의자', count: 5 }])
-  assert.deepEqual(findRepeats('의자를 의자의 의자는', [], []), [])
-  assert.deepEqual(findRepeats('고양이가 고양이는 고양이를 고양이', [], []), [{ word: '고양이', count: 4 }])
-  assert.deepEqual(findRepeats('의자를 의자의 의자는 의자와', ['캠핑 의자'], []), []); assert.deepEqual(findRepeats('의자를 의자의 의자는 의자와', [], ['의자']), [])
+test('반복: 빼도 되는 말만 세고 이름·주제어는 세지 않음', () => {
+  assert.deepEqual(findRepeats('정말 좋다 정말로 좋고 정말 좋은 정말', [], []), [{ word: '정말', count: 3 }].filter(x => x.count > 3))
+  assert.deepEqual(findRepeats('생각이 생각은 생각을 생각도', [], []), [{ word: '생각', count: 4 }]); assert.deepEqual(findRepeats('정말 정말 정말', [], []), [])
+  assert.deepEqual(findRepeats('싯다르타는 싯다르타가 싯다르타를 싯다르타의 싯다르타', [], []), [])
+  assert.deepEqual(findRepeats('정말 정말 정말 정말', [], ['정말']), [])
+  assert.deepEqual(findTopics('고빈다는 고빈다가 고빈다를 강물은 강물이', '강물 이야기', []).map(x => x.word).sort(), ['강물', '고빈다'])
+  assert.ok(findTopics(SAMPLE.body, '', []).some(x => x.word === '무게'))
 })
 test('어려운 말: 다른 낱말 속은 건드리지 않음', () => {
   assert.deepEqual(findHard('설치가 용이합니다. 필히 보세요').map(h => h.easy), ['쉽습니다', '꼭'])
@@ -38,7 +40,7 @@ test('긴 문장 나누기: 말끝을 맞추고, 자신 없으면 고친 예를 
 })
 test('전체 점검과 고친 예 넣기: 원래 글은 그대로', () => {
   const r = analyze(SAMPLE.title, SAMPLE.body, ['캠핑 의자'], R)
-  assert.deepEqual(r.counts, { title: 2, sentence: 2, paragraph: 1, repeat: 2, hard: 3 }); assert.equal(r.body, SAMPLE.body)
+  assert.deepEqual(r.counts, { title: 2, sentence: 2, paragraph: 1, repeat: 1, hard: 3 }); assert.equal(r.body, SAMPLE.body)
   const next = applyFixes(r.body, r.fixes), a = analyze(SAMPLE.title, next, ['캠핑 의자'], R)
   assert.equal(a.counts.hard, 0); assert.equal(a.counts.sentence, 1); assert.equal(applyFixes(r.body, []), r.body)
 })

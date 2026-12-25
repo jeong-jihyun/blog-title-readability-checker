@@ -9,7 +9,7 @@ type Input = { title: string; keywords: string; body: string }
 type Ai = { fixes: Fix[]; titles: string[]; step: [number, number] | null; note: string; error: string }
 const NO_AI: Ai = { fixes: [], titles: [], step: null, note: '', error: '' }
 const WORK = 'tc_work', drop = () => { try { localStorage.removeItem(WORK) } catch { /* 없어도 된다 */ } }
-type Work = { at: number; input: Input; url: string; from: { title: string; body: string; keywords: string[] } | null; first: Counts | null; fixes: Fix[]; titles: string[]; note: string; newTitle: string; off: number[]; draft: Draft | null; done: Draft | null; applied: number; base: number; recordId: string | null; candidates?: string[] }
+type Work = { v?: number; at: number; input: Input; url: string; from: { title: string; body: string; keywords: string[] } | null; first: Counts | null; fixes: Fix[]; titles: string[]; note: string; newTitle: string; off: number[]; draft: Draft | null; done: Draft | null; applied: number; base: number; recordId: string | null; candidates?: string[] }
 type Draft = { title: string; body: string }
 
 const load = <T,>(key: string, or: T): T => { try { return JSON.parse(localStorage.getItem(key) ?? '') ?? or } catch { return or } }
@@ -52,7 +52,7 @@ function useStore() {
       const saved = load<{ rules: Rules } | null>('tc_rules', null)?.rules, r = saved && !validateRules(saved).length ? saved : DEFAULT_RULES
       const res = w.from && analyze(w.from.title, w.from.body, w.from.keywords, r), aft = w.done && w.from && analyze(w.done.title, w.done.body, w.from.keywords, r)
       setInput(w.input); setUrl(w.url); setCandidates(w.candidates ?? [])
-      if (res) { setResult(res); setFirst(w.first); setAi({ ...NO_AI, fixes: w.fixes, titles: w.titles, note: w.note }); setNewTitle(w.newTitle); setOff(new Set(w.off)); setApplied(w.applied); base.current = w.base; recordId.current = w.recordId }
+      if (res) { setResult(res); setFirst(w.first); if (w.v === 2) { setAi({ ...NO_AI, fixes: w.fixes, titles: w.titles, note: w.note }); setNewTitle(w.newTitle); setOff(new Set(w.off)) } setApplied(w.applied); base.current = w.base; recordId.current = w.recordId }
       if (aft) { setDraft(w.draft); setAfter(aft) }
     } catch { drop() }
   }
@@ -80,7 +80,7 @@ function useStore() {
   useEffect(() => {
     if (!ready) return
     if (!url && !input.title && !input.body && !input.keywords && !result) { drop(); return }
-    const work: Work = { at: Date.now(), input, url, from: result && { title: result.title.text, body: result.body, keywords: result.keywords }, first, fixes: ai.fixes, titles: ai.titles, note: ai.note, newTitle, off: [...off], draft, done: after && { title: after.title.text, body: after.body }, applied, base: base.current, recordId: recordId.current, candidates }
+    const work: Work = { v: 2, at: Date.now(), input, url, from: result && { title: result.title.text, body: result.body, keywords: result.keywords }, first, fixes: ai.fixes, titles: ai.titles, note: ai.note, newTitle, off: [...off], draft, done: after && { title: after.title.text, body: after.body }, applied, base: base.current, recordId: recordId.current, candidates }
     save(WORK, work)
   }, [candidates, ready, input, url, result, first, ai, newTitle, off, draft, after, applied])
 
@@ -123,7 +123,7 @@ function useStore() {
     try {
       if (r.counts.title) { titles = (await api<{ titles: string[] }>('/api/improve', 'POST', { title: r.title.text, keywords: r.keywords, lead: r.body.slice(0, 1200), rules })).titles; step++; if (live()) setNewTitle(titles[0] ?? ''); show() }
       for (let i = 0; i < targets.length && live(); i += BATCH) {
-        const part = targets.slice(i, i + BATCH), { items } = await api<{ items: { id: number; to: string }[] }>('/api/improve', 'POST', { items: part.map(({ id, from, avoid }) => ({ id, from, avoid })), limit: rules.sentence, tone })
+        const part = targets.slice(i, i + BATCH), { items } = await api<{ items: { id: number; to: string }[] }>('/api/improve', 'POST', { items: part.map(({ id, from, avoid, keep }) => ({ id, from, avoid, keep })), limit: rules.sentence, tone })
         for (const x of items) { const t = part.find(p => p.id === x.id); if (t) got.push(toFix(t, x.to)) }
         step++; show()
       }
